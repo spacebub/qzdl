@@ -18,14 +18,16 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
+#include <stop_token>
 #include <string>
 #include <string_view>
+#include <thread>
 #include <utility>
 #include <vector>
 
 #include <benchmark/benchmark.h>
 
-#include "ttk/dialogs/FilePicker.h"
 #include "ttk/toolkit/Event.h"
 #include "ttk/toolkit/controls/Field.h"
 
@@ -102,17 +104,46 @@ components::BrowserRows &rowsOf(bench::Rig &rig) {
     return *first<components::BrowserRows>(rig.profile());
 }
 
-// The profile page with `files` in the tree and 16 add-ons from elsewhere, or `addons` of them.
-bench::Rig &page(const Shown band, const int files, const int addons = 16) {
+// Runs the folder reads and the search under way to their end, as the frame loop would.
+void browsed(bench::Rig &rig) {
+    const State::BrowserState &state = State::get().browser;
+
+    while (state.reads > 0 || state.searching) {
+        std::this_thread::yield();
+        rig.posts().drain();
+    }
+}
+
+// Opens every folder, or only those that hold a pick, and reads what that opens. The folds of the session are kept, so
+// they are set every time.
+void unfold(bench::Rig &rig, const bool all) {
+    for (bool turned = true; turned;) {
+        const std::vector<State::BrowserRow> &rows = State::get().browser.rows;
+
+        browsed(rig);
+        turned = false;
+
+        for (size_t at = 0; at < rows.size(); ++at) {
+            const bool folded = !all && rows[at].picks == 0;
+
+            if (rows[at].folder && rows[at].folded != folded) {
+                rig.config().browser().fold(rows[at].path, folded);
+                turned = true;
+            }
+        }
+    }
+}
+
+// The profile page with `listed` in the band and 16 add-ons from elsewhere, or `addons` of them.
+bench::Rig &page(const Shown band, const bench::Corpus::Tree &listed, const int addons = 16) {
     bench::Rig &rig = bench::shared();
-    const bench::Corpus::Tree &listed = tree(files);
 
     rig.forget();
 
-    // A listing of the same folder keeps the folds of the last one, so the last benchmark is listed away first.
+    // The last benchmark is listed away first, so the folder is read anew.
     bench::Fixtures::install(bench::Fixtures::config(1, 0));
     rig.config().reload();
-    BrowserBridge::setFilter({});
+    rig.config().browser().setFilter({});
 
     Config made = bench::Fixtures::config(64, addons);
 
@@ -127,14 +158,8 @@ bench::Rig &page(const Shown band, const int files, const int addons = 16) {
     bench::Fixtures::install(std::move(made));
     rig.config().reload();
 
-    if (band == Shown::All) {
-        const std::vector<State::BrowserRow> &rows = State::get().browser.rows;
-
-        for (size_t at = 0; at < rows.size(); ++at) {
-            if (rows[at].folder && rows[at].folded) {
-                BrowserBridge::fold(static_cast<int>(at), false);
-            }
-        }
+    if (band == Shown::Some || band == Shown::All) {
+        unfold(rig, band == Shown::All);
     }
 
     rig.go(State::Page::Profile);
@@ -142,6 +167,10 @@ bench::Rig &page(const Shown band, const int files, const int addons = 16) {
     rig.ready();
 
     return rig;
+}
+
+bench::Rig &page(const Shown band, const int files, const int addons = 16) {
+    return page(band, tree(files), addons);
 }
 
 // The first line on screen that shows a file.
@@ -166,23 +195,131 @@ ttk::Pointer point(const double x, const double y) {
 }
 
 bool wanted(const std::string_view name) {
-    return ttk::FilePicker::passes(Filters::addon(), name);
+    return Filters::isAddon(name);
 }
 
-void FileBrowser_scan(benchmark::State &state) {
+// Runs the folder reads and the search under way to their end. Gives the time this thread spent on what they posted,
+// each post with the sync and frame after it, and counts those frames.
+Clock::duration taken(bench::Rig &rig, std::size_t &frames) {
+    const State::BrowserState &state = State::get().browser;
+    Clock::duration spent{};
+
+    while (state.reads > 0 || state.searching) {
+        std::this_thread::yield();
+
+        const Clock::time_point from = Clock::now();
+
+        if (rig.posts().drain() > 0) {
+            rig.sync();
+            rig.canvas().frame();
+            spent += Clock::now() - from;
+            ++frames;
+        }
+    }
+
+    return spent;
+}
+
+double seconds(const Clock::duration spent) {
+    return std::chrono::duration<double>(spent).count();
+}
+
+// Clicks into the filter, so typing goes there.
+void focusFilter(bench::Rig &rig) {
+    const BLRect box = first<ttk::Field>(bandOf(rig))->box();
+    const ttk::Pointer at = point(box.x + 60.0, box.y + (box.h / 2.0));
+
+    rig.ui().press(at);
+    rig.ui().release(at);
+    rig.sync();
+    rig.canvas().frame();
+}
+
+// Every file and the folders above them.
+std::vector<FileBrowser::Entry> everything(const bench::Corpus::Tree &listed) {
+    std::vector<FileBrowser::Entry> out;
+
+    FileBrowser::search(
+            listed.root,
+            ".",
+            wanted,
+            {},
+            std::stop_token(),
+            [&out](std::vector<FileBrowser::Entry> found) { out = std::move(found); },
+            std::numeric_limits<std::size_t>::max());
+
+    return out;
+}
+
+// The top level of the tree, as the band reads it when it opens.
+void FileBrowser_list(benchmark::State &state) {
+    const bench::Corpus::Tree &listed = tree(static_cast<int>(state.range(0)));
+    size_t found = 0;
+
+    for ([[maybe_unused]] const auto step : state) {
+        found = FileBrowser::list(listed.root, wanted).size();
+    }
+
+    state.counters["rows"] = static_cast<double>(found);
+}
+
+BENCHMARK(FileBrowser_list)->Arg(200)->Arg(3000)->Unit(benchmark::kMicrosecond);
+
+void FileBrowser_listWide(benchmark::State &state) {
+    const bench::Corpus::Tree &listed = bench::Corpus::wide(static_cast<int>(state.range(0)));
+    size_t found = 0;
+
+    for ([[maybe_unused]] const auto step : state) {
+        found = FileBrowser::list(listed.root, wanted).size();
+    }
+
+    state.counters["rows"] = static_cast<double>(found);
+}
+
+BENCHMARK(FileBrowser_listWide)->Arg(5000)->Unit(benchmark::kMicrosecond);
+
+void FileBrowser_search(benchmark::State &state) {
     const auto files = static_cast<int>(state.range(0));
     const bench::Corpus::Tree &listed = tree(files);
     size_t found = 0;
 
     for ([[maybe_unused]] const auto step : state) {
-        found = FileBrowser::scan(listed.root, wanted).size();
+        found = everything(listed).size();
     }
 
     state.counters["rows"] = static_cast<double>(found);
     state.SetItemsProcessed(state.iterations() * files);
 }
 
-BENCHMARK(FileBrowser_scan)->Arg(200)->Arg(3000)->Unit(benchmark::kMicrosecond);
+BENCHMARK(FileBrowser_search)->Arg(200)->Arg(3000)->Unit(benchmark::kMicrosecond);
+
+// The whole forest walked for a rare name, or a common one until the match cap stops the walk. The CPU time counts
+// every thread.
+void FileBrowser_searchForest(benchmark::State &state) {
+    const bench::Corpus::Tree &listed = bench::Corpus::forest();
+    const char *needle = state.range(0) != 0 ? "map" : "zq";
+    size_t found = 0;
+    size_t batches = 0;
+
+    for ([[maybe_unused]] const auto step : state) {
+        FileBrowser::search(
+                listed.root, needle, wanted, {}, std::stop_token(), [&](std::vector<FileBrowser::Entry> batch) {
+                    found = batch.size();
+                    ++batches;
+                });
+    }
+
+    state.counters["rows"] = static_cast<double>(found);
+    state.counters["batches"] = static_cast<double>(batches) / static_cast<double>(state.iterations());
+}
+
+BENCHMARK(FileBrowser_searchForest)
+        ->Arg(0)
+        ->Arg(1)
+        ->ArgNames({"common"})
+        ->MeasureProcessCPUTime()
+        ->UseRealTime()
+        ->Unit(benchmark::kMillisecond);
 
 // A click toggles one file, and every other one takes it back. A Shift run adds the next 50 and takes them back.
 void FileBrowser_pick(benchmark::State &state) {
@@ -191,8 +328,8 @@ void FileBrowser_pick(benchmark::State &state) {
     std::vector<std::string> rows;
     std::vector<std::string> ran;
 
-    for (const FileBrowser::Entry &entry : FileBrowser::scan(listed.root, wanted)) {
-        rows.push_back(entry.folder ? std::string() : fileKey(entry.path));
+    for (const FileBrowser::Entry &entry : everything(listed)) {
+        rows.push_back(entry.key());
 
         if (!entry.folder && ran.size() < run) {
             ran.push_back(entry.path);
@@ -220,16 +357,34 @@ void FileBrowser_pick(benchmark::State &state) {
 
 BENCHMARK(FileBrowser_pick)->ArgsProduct({{200, 3000}, {1, 50}})->ArgNames({"files", "run"});
 
-// Unfolding the band lists the folder again.
+// Unfolding the band lists the folder again: the top level and the folders that hold a pick, to the last read.
 void FileBrowser_bridgeRescan(benchmark::State &state) {
     bench::Rig &rig = page(Shown::Some, static_cast<int>(state.range(0)));
 
     for ([[maybe_unused]] const auto step : state) {
         rig.config().browser().setOpen(true);
+        browsed(rig);
     }
 }
 
 BENCHMARK(FileBrowser_bridgeRescan)->Arg(200)->Arg(3000)->Unit(benchmark::kMicrosecond);
+
+// The band opening on a folder of thousands of entries: only what the read posts to this thread, with its sync and
+// frame.
+void FileBrowser_arriveWide(benchmark::State &state) {
+    bench::Rig &rig = page(Shown::Some, bench::Corpus::wide(static_cast<int>(state.range(0))));
+    std::size_t frames = 0;
+
+    for ([[maybe_unused]] const auto step : state) {
+        rig.config().browser().setOpen(true);
+        state.SetIterationTime(seconds(taken(rig, frames)));
+    }
+
+    state.counters["frames"] = static_cast<double>(frames) / static_cast<double>(state.iterations());
+    state.counters["rows"] = static_cast<double>(State::get().browser.rows.size());
+}
+
+BENCHMARK(FileBrowser_arriveWide)->Arg(5000)->UseManualTime()->Unit(benchmark::kMicrosecond);
 
 // A file list change: the picks are marked again, and one moved.
 void FileBrowser_bridgePush(benchmark::State &state) {
@@ -259,32 +414,33 @@ void FileBrowser_bridgePush(benchmark::State &state) {
 BENCHMARK(FileBrowser_bridgePush)->Arg(200)->Arg(3000);
 
 void FileBrowser_bridgeFold(benchmark::State &state) {
-    page(Shown::All, static_cast<int>(state.range(0)));
-
+    BrowserBridge &browser = page(Shown::All, static_cast<int>(state.range(0))).config().browser();
+    const std::string top = State::get().browser.rows[0].path;
     bool folded = false;
 
     for ([[maybe_unused]] const auto step : state) {
         folded = !folded;
 
-        BrowserBridge::fold(0, folded);
+        browser.fold(top, folded);
     }
 
-    BrowserBridge::fold(0, false);
+    browser.fold(top, false);
 }
 
 BENCHMARK(FileBrowser_bridgeFold)->Arg(200)->Arg(3000);
 
+// Each change searches the tree, to the last match.
 void FileBrowser_bridgeFilter(benchmark::State &state) {
-    page(Shown::Some, static_cast<int>(state.range(0)));
-
+    bench::Rig &rig = page(Shown::Some, static_cast<int>(state.range(0)));
     const std::string needle = "hell";
     size_t at = 0;
 
     for ([[maybe_unused]] const auto step : state) {
-        BrowserBridge::setFilter(needle.substr(0, (at++ % needle.size()) + 1));
+        rig.config().browser().setFilter(needle.substr(0, (at++ % needle.size()) + 1));
+        browsed(rig);
     }
 
-    BrowserBridge::setFilter({});
+    rig.config().browser().setFilter({});
 }
 
 BENCHMARK(FileBrowser_bridgeFilter)->Arg(200)->Arg(3000);
@@ -350,6 +506,7 @@ void slide(benchmark::State &state, bench::Rig &rig, const Where &where) {
 
         root.press(point(spot.x, spot.y));
         root.release(point(spot.x, spot.y));
+        browsed(rig);
         rig.sync();
 
         for (int frame = 0; frame < 120 && root.busy(); ++frame) {
@@ -372,7 +529,7 @@ void slide(benchmark::State &state, bench::Rig &rig, const Where &where) {
     state.counters["frame_us"] = frames == 0 ? 0.0 : std::chrono::duration<double, std::micro>(framing).count() / count;
 }
 
-// A click on the band header, which opens it and lists the folder, or shuts it.
+// A click on the band header, which opens it and reads the folder, or shuts it and lets go of the rows.
 void FileBrowser_slideBand(benchmark::State &state) {
     bench::Rig &rig = page(Shown::Some, static_cast<int>(state.range(0)));
     const components::BrowserBand &band = bandOf(rig);
@@ -442,19 +599,14 @@ void FileBrowser_clickPick(benchmark::State &state) {
 
 BENCHMARK(FileBrowser_clickPick)->Arg(200)->Arg(3000)->Unit(benchmark::kMicrosecond);
 
-// One character typed into the filter and taken back, each with its sync and frame.
+// One character typed into the filter and taken back, each with its sync and frame. The search runs to its end.
 void FileBrowser_typeFilter(benchmark::State &state) {
     bench::Rig &rig = page(Shown::Some, static_cast<int>(state.range(0)));
     ttk::Root &root = rig.ui();
-    const auto *field = first<ttk::Field>(bandOf(rig));
-    const BLRect box = field->box();
     std::size_t painted = 0;
     bool typed = false;
 
-    root.press(point(box.x + 60.0, box.y + (box.h / 2.0)));
-    root.release(point(box.x + 60.0, box.y + (box.h / 2.0)));
-    rig.sync();
-    rig.canvas().frame();
+    focusFilter(rig);
 
     for ([[maybe_unused]] const auto step : state) {
         typed = !typed;
@@ -465,6 +617,7 @@ void FileBrowser_typeFilter(benchmark::State &state) {
             root.key(BACKSPACE);
         }
 
+        browsed(rig);
         rig.sync();
         painted += rig.canvas().frame();
     }
@@ -479,5 +632,61 @@ void FileBrowser_typeFilter(benchmark::State &state) {
 }
 
 BENCHMARK(FileBrowser_typeFilter)->Arg(200)->Arg(3000)->Unit(benchmark::kMicrosecond);
+
+// "ma" turned into "map" and back over the forest, each keystroke searching until the match cap. Only the work on this
+// thread is timed: the keystroke with its sync and frame, and each batch the search posts with its own.
+void FileBrowser_typeForest(benchmark::State &state) {
+    bench::Rig &rig = page(Shown::Some, bench::Corpus::forest());
+    ttk::Root &root = rig.ui();
+    std::size_t frames = 0;
+    std::size_t keys = 0;
+    Clock::duration keying{};
+    Clock::duration batching{};
+
+    focusFilter(rig);
+    root.wrote("ma");
+    taken(rig, frames);
+    frames = 0;
+
+    for ([[maybe_unused]] const auto step : state) {
+        Clock::duration spent{};
+
+        for (const bool typed : {true, false}) {
+            const Clock::time_point from = Clock::now();
+
+            if (typed) {
+                root.wrote("p");
+            } else {
+                root.key(BACKSPACE);
+            }
+
+            rig.sync();
+            rig.canvas().frame();
+            keying += Clock::now() - from;
+            spent += Clock::now() - from;
+            ++keys;
+
+            const Clock::duration posts = taken(rig, frames);
+
+            batching += posts;
+            spent += posts;
+        }
+
+        state.SetIterationTime(seconds(spent));
+    }
+
+    root.key(BACKSPACE);
+    root.key(BACKSPACE);
+    taken(rig, frames);
+    root.focus(nullptr);
+
+    state.counters["key_us"] = std::chrono::duration<double, std::micro>(keying).count() / static_cast<double>(keys);
+    state.counters["batches"] = static_cast<double>(frames) / static_cast<double>(keys);
+    state.counters["batch_us"] =
+            std::chrono::duration<double, std::micro>(batching).count() / static_cast<double>(frames);
+    state.counters["rows"] = static_cast<double>(State::get().browser.found.size());
+}
+
+BENCHMARK(FileBrowser_typeForest)->UseManualTime()->Unit(benchmark::kMicrosecond);
 
 }

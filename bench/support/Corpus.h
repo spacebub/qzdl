@@ -54,6 +54,13 @@ struct Tree {
 
 const Tree &tree(int count, int levels);
 
+// One folder of `count` empty entries: mostly add-ons, a fifth text files and one in fifty a folder.
+const Tree &wide(int count);
+
+// About 31000 folders five deep, ten to a level and two at the last. Each of the 20000 deepest holds an empty add-on
+// and a picture, and every twentieth add-on has "zq" in its name.
+const Tree &forest();
+
 // GZDoom saves of the corpus iwad, written into `folder`.
 void saves(const std::filesystem::path &folder, int count);
 

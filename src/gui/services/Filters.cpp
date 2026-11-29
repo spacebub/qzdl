@@ -15,10 +15,12 @@
  * along with this program. If not, see <http://www.gnu.org/licenses/>.
  */
 
+#include <algorithm>
 #include <filesystem>
 #include <initializer_list>
 #include <system_error>
 
+#include "ttk/system/Text.h"
 #include "ttk/util/Format.h"
 
 #include "gui/services/Filters.h"
@@ -62,6 +64,21 @@ const std::vector<std::string> &addon() {
     }();
 
     return held;
+}
+
+bool isAddon(const std::string_view name) {
+    static const std::vector<std::string> endings = [] {
+        std::vector<std::string> made;
+
+        for (const std::string &pattern : addon()) {
+            made.push_back(pattern.substr(1));
+        }
+
+        return made;
+    }();
+
+    return std::ranges::any_of(endings,
+                               [name](const std::string &ending) { return ttk::Text::iends_with(name, ending); });
 }
 
 const std::vector<std::string> &port() {

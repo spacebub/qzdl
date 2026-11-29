@@ -57,13 +57,22 @@ constexpr int READ = 1;
 constexpr int BUTTONS = 2;
 constexpr double BUTTON = Band::BUTTON;
 
+// A folder row has one button, in the place of FOLDER, which picks the folder itself.
+constexpr int TAKE = FOLDER;
+
 enum class FolderAction : std::uint8_t {
     Choose,
     Clear,
 };
 
+const std::vector<State::BrowserRow> &listed() {
+    const State::BrowserState &state = State::get().browser;
+
+    return state.filter.empty() ? state.rows : state.found;
+}
+
 const State::BrowserRow &rowOf(const int index) {
-    return State::get().browser.rows[static_cast<size_t>(index)];
+    return listed()[static_cast<size_t>(index)];
 }
 
 }
@@ -80,7 +89,7 @@ bool BrowserRows::mirrors() const {
     }
 
     for (size_t at = 0; at < _files.size(); ++at) {
-        if (_selection.selected(static_cast<int>(at)) != (rowOf(_files[at]).picks > 0)) {
+        if (_selection.selected(static_cast<int>(at)) != rowOf(_files[at]).picked) {
             return false;
         }
     }
@@ -114,7 +123,7 @@ void BrowserRows::sync() {
         for (size_t at = 0; at < _files.size(); ++at) {
             const State::BrowserRow &row = rowOf(_files[at]);
 
-            if (row.picks > 0) {
+            if (row.picked) {
                 _selection.set(static_cast<int>(at), true);
             }
 
@@ -209,9 +218,12 @@ void BrowserRows::paint(const Painter &painter) {
     const State::BrowserState &state = State::get().browser;
 
     if (state.shown.empty()) {
-        const char *said = state.folder.empty() ? "Choose a folder here or in Settings"
-                           : state.rows.empty() ? "No add-ons in this folder"
-                                                : "Nothing matches";
+        const bool filtered = !state.filter.empty();
+        const char *said = state.folder.empty()          ? "Choose a folder here or in Settings"
+                           : filtered && state.searching ? "Searching the folder"
+                           : filtered                    ? "Nothing matches"
+                           : state.reads > 0             ? "Reading the folder"
+                                                         : "No add-ons in this folder";
 
         painter.label(painter.font(400, Theme::fontSmall),
                       BLRect{_box.x + 24.0, _box.y, _box.w - 48.0, ROW},
@@ -270,12 +282,12 @@ void BrowserRows::paintRow(const Painter &painter, const BLRect &box, const int 
     const int index = state.shown[static_cast<size_t>(line)];
     const State::BrowserRow &row = rowOf(index);
     const bool over = line == _over;
-    const bool picked = !row.folder && row.picks > 0;
+    const bool picked = row.picked;
     const double span = Glyphs::span(1.0F);
     const double glyph = box.y + ((box.h - span) / 2.0);
     const double lane = box.x + 24.0 + (static_cast<double>(row.depth) * INDENT) + ((18.0 - span) / 2.0);
     const double left = box.x + 52.0 + (static_cast<double>(row.depth + (row.folder ? 1 : 0)) * INDENT);
-    double right = box.x + box.w - (over && !row.folder ? 4.0 + (BUTTON * BUTTONS) : 12.0);
+    double right = box.x + box.w - (row.folder ? 4.0 + BUTTON : over ? 4.0 + (BUTTON * BUTTONS) : 12.0);
 
     if (picked || over) {
         painter.round(box, Theme::radiusSmall - 2.0, picked ? palette.accentSoft : palette.hover);
@@ -292,6 +304,15 @@ void BrowserRows::paintRow(const Painter &painter, const BLRect &box, const int 
                      over ? palette.text : palette.faint,
                      open * 180.0F);
         Glyphs::draw(painter.context(), Glyphs::Glyph::Folder, BLPoint{lane + INDENT, glyph}, 1.0F, palette.muted);
+
+        // Always shown, as in the file picker: the only sign a folder can be taken.
+        const bool hot = over && _overButton == TAKE;
+
+        Glyphs::draw(painter.context(),
+                     picked ? Glyphs::Glyph::Check : Glyphs::Glyph::Plus,
+                     BLPoint{box.x + box.w - 18.0 - (span / 2.0), glyph},
+                     1.0F,
+                     picked || hot ? palette.accent : Theme::alpha(palette.faint, 0.5));
 
         if (folded && row.picks > 0) {
             const BLFont &small = painter.font(400, Theme::fontSmall);
@@ -318,13 +339,15 @@ void BrowserRows::paintRow(const Painter &painter, const BLRect &box, const int 
         }
     }
 
-    painter.row(painter.font(400, Theme::fontBody), BLRect{left, box.y, right - left, box.h}, row.name, palette.text);
+    painter.row(painter.font(400, Theme::fontBody), BLRect{left, box.y, right - left, box.h}, row.name(), palette.text);
 }
 
 void BrowserRows::hover(const Pointer &at) {
     const int line = at.x < rowEnd() ? lineUnder(at.y) : -1;
-    const int button =
-            line >= 0 && !rowOf(State::get().browser.shown[static_cast<size_t>(line)]).folder ? buttonAt(at.x) : -1;
+    const int under = line >= 0 ? buttonAt(at.x) : -1;
+    const int button = line >= 0 && rowOf(State::get().browser.shown[static_cast<size_t>(line)]).folder
+                               ? (under == TAKE ? TAKE : -1)
+                               : under;
 
     if (line != _over || button != _overButton) {
         const std::vector<Cut> cut = cuts();
@@ -371,9 +394,17 @@ void BrowserRows::release(const Pointer &at) {
     const int index = State::get().browser.shown[static_cast<size_t>(line)];
     const State::BrowserRow &row = rowOf(index);
 
+    if (row.folder && (_ctrl || buttonAt(at.x) == TAKE)) {
+        apply(index);
+
+        return;
+    }
+
     if (row.folder) {
         if (State::get().browser.filter.empty()) {
-            _folds.turn(index, row.folded, now(), [index](const bool folded) { BrowserBridge::fold(index, folded); });
+            _folds.turn(index, row.folded, now(), [reach = _reach, path = row.path](const bool folded) {
+                reach->config.browser().fold(path, folded);
+            });
             wake();
         }
 
@@ -425,15 +456,16 @@ bool BrowserRows::advance(const double now) {
     return gliding || folding;
 }
 
-void BrowserRows::apply() const {
-    const std::vector<State::BrowserRow> &rows = State::get().browser.rows;
+void BrowserRows::apply(const int flipped) const {
+    const std::vector<State::BrowserRow> &rows = listed();
     std::vector<std::string> paths;
     size_t next = 0;
 
     for (size_t at = 0; at < rows.size(); ++at) {
         const bool shown = next < _files.size() && std::cmp_equal(_files[next], at);
-        const bool wanted =
-                shown ? _selection.selected(static_cast<int>(next)) : !rows[at].folder && rows[at].picks > 0;
+        const bool wanted = rows[at].folder ? rows[at].picked != std::cmp_equal(at, flipped)
+                            : shown         ? _selection.selected(static_cast<int>(next))
+                                            : rows[at].picked;
 
         next += shown ? 1 : 0;
 
@@ -462,7 +494,8 @@ double BrowserRows::rowEnd() const {
 BrowserBand::BrowserBand(Reach *reach) : _reach(reach) {
     _takesPointer = true;
 
-    _filter = append(std::make_unique<Field>("", [](const std::string &value) { BrowserBridge::setFilter(value); }));
+    _filter = append(std::make_unique<Field>(
+            "", [reach](const std::string &value) { reach->config.browser().setFilter(value); }));
     _filter->compact()->leading_glyph(Glyphs::Glyph::Search)->placeholder("Filter");
 
     _rows = append(std::make_unique<BrowserRows>(reach));
@@ -512,11 +545,10 @@ void BrowserBand::arrange(Typeface &type) {
 
 void BrowserBand::fitCount(Typeface &type) {
     const State::BrowserState &state = State::get().browser;
-    const size_t all = state.files;
 
     _said = state.folder.empty() || !state.open ? std::string()
-            : state.filter.empty()              ? say(all, "file")
-                                                : std::to_string(_rows->files()) + " of " + std::to_string(all);
+                                                : say(state.filter.empty() ? state.files : _rows->files(), "file")
+                                                          + (state.cut ? ", search stopped early" : "");
 
     if (!state.ownFolder) {
         return;
@@ -610,6 +642,10 @@ bool BrowserBand::advance(const double now) {
         parent()->invalidate();
     } else if (root() != nullptr) {
         root()->relayout();
+    }
+
+    if (!_slide.live() && !State::get().browser.open) {
+        _reach->config.browser().drop();
     }
 
     return _slide.live();

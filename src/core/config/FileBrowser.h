@@ -16,9 +16,11 @@
  */
 #pragma once
 
+#include <chrono>
 #include <cstddef>
 #include <filesystem>
 #include <functional>
+#include <stop_token>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -29,24 +31,45 @@ namespace FileBrowser {
 
 struct Entry {
     std::string path;
-    std::string name;
+
+    // The hash of the key, made with the entry, so the picks are matched without making the key.
+    std::size_t hash = 0;
 
     // How many folders down from the folder listed.
     std::size_t depth = 0;
     bool folder = false;
+
+    [[nodiscard]] std::string_view name() const { return std::string_view(path).substr(path.rfind('/') + 1); }
+
+    [[nodiscard]] std::string key() const { return fileKey(path); }
 };
 
-// Stops a parent folder such as a home or a drive root from holding up the UI.
-inline constexpr std::size_t SCAN_CAP = 20000;
+using Wanted = std::function<bool(std::string_view name)>;
 
-// The tree below `folder` in display order: each folder is followed by what it holds, folders before files, each in
-// natural order by name. Only files `wanted` takes are listed, and only folders that hold one at some depth. What
-// cannot be read is left out. The walk stops after `cap` entries, files and folders alike.
-[[nodiscard]] std::vector<Entry> scan(const std::filesystem::path &folder,
-                                      const std::function<bool(std::string_view name)> &wanted,
-                                      std::size_t cap = SCAN_CAP);
+// The most rows one folder lists, so a folder of a million add-ons cannot flood the band.
+inline constexpr std::size_t LIST_CAP = 20000;
 
-// `rows` holds the fileKey of each row. Makes `picks` the files of the list among the rows. Kept picks stay in place
+// What `folder` holds: the folders, then the files `wanted` takes, each in natural order by name. Hidden folders and
+// links to folders are left out. Stops after `cap` rows. A folder that cannot be read lists nothing.
+[[nodiscard]] std::vector<Entry>
+list(const std::filesystem::path &folder, const Wanted &wanted, std::size_t cap = LIST_CAP);
+
+// A search stops after this many matches or this long, whichever comes first.
+inline constexpr std::size_t SEARCH_MATCHES = 2000;
+inline constexpr std::chrono::seconds SEARCH_TIME{10};
+
+// Finds the files below `folder` that `wanted` takes and whose name holds `needle` in any case, level by level, the
+// folders in `first` before the rest. Leaves out /proc and /sys and ends once `stop` is asked. Now and then `found` gets
+// every match so far with the folders above it, in display order. True when a limit cut the search short.
+bool search(const std::filesystem::path &folder,
+            std::string_view needle,
+            const Wanted &wanted,
+            const std::vector<std::string> &first,
+            const std::stop_token &stop,
+            const std::function<void(std::vector<Entry> found)> &found,
+            std::size_t matches = SEARCH_MATCHES);
+
+// `rows` holds the fileKey of each picked row. Makes `picks` the files of the list among the rows. Kept picks stay in place
 // and the other rows go. New picks follow the last pick in load order and join its group, so a swap lands where the
 // old pick was. With no pick they go to the top ungrouped. True on a change.
 bool pick(std::vector<FileEntry> &files, const std::vector<std::string> &rows, const std::vector<std::string> &picks);

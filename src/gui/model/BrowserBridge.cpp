@@ -17,15 +17,16 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <filesystem>
+#include <iterator>
+#include <numeric>
 #include <string_view>
 #include <unordered_map>
 #include <unordered_set>
+#include <utility>
 
-#include "ttk/dialogs/FilePicker.h"
-#include "ttk/system/Text.h"
 #include "ttk/util/Format.h"
 
-#include "core/config/FileBrowser.h"
 #include "gui/model/BrowserBridge.h"
 #include "gui/model/ConfigBridge.h"
 #include "gui/services/Filters.h"
@@ -34,11 +35,30 @@ using namespace ttk;
 
 namespace {
 
-// As Text::lower, without a copy of every name per keystroke.
-char lowered(const char letter) {
-    return letter >= 'A' && letter <= 'Z' ? static_cast<char>(letter - 'A' + 'a') : letter;
+State::BrowserRow rowOf(FileBrowser::Entry &entry, const size_t depth) {
+    State::BrowserRow row{std::move(entry), false, false, 0, 0};
+
+    row.depth = depth;
+
+    return row;
 }
 
+// An assignment of {} keeps the buffer.
+template <typename Item>
+void release(std::vector<Item> &held) {
+    std::vector<Item>().swap(held);
+}
+
+void changed() {
+    ++State::get().browser.rev;
+    State::get().touch();
+}
+
+}
+
+BrowserBridge::~BrowserBridge() {
+    _reading.request_stop();
+    _searching.request_stop();
 }
 
 const std::string &BrowserBridge::folderInEffect() {
@@ -65,114 +85,253 @@ void BrowserBridge::push() {
     state.ownFolder = own;
     state.folder = std::move(shown);
 
-    // A folded band keeps the rows it slides away and lists the folder again when it opens.
-    if (open && folder != _scanned) {
-        scan(folder);
+    // A folded band keeps the rows it slides away until the slide ends, and lists the folder again when it opens.
+    if (folder.empty()) {
+        drop();
+    } else if (open && folder != _listed) {
+        list(folder);
         moved = true;
-    } else if (open) {
-        moved = markPicks() || moved;
+    } else {
+        moved = markPicks({state.rows, state.found}) || moved;
     }
 
     if (moved) {
-        ++state.rev;
-        State::get().touch();
+        changed();
     }
 }
 
-void BrowserBridge::scan(const std::string &folder) {
-    State::BrowserState &state = State::get().browser;
-    std::unordered_map<std::string, bool> folds;
-    std::vector<FileBrowser::Entry> found = FileBrowser::scan(
-            folder, [](const std::string_view name) { return FilePicker::passes(Filters::addon(), name); });
-    std::vector<size_t> above;
+void BrowserBridge::drop() {
+    if (_listed.empty()) {
+        return;
+    }
 
-    for (const State::BrowserRow &row : state.rows) {
-        if (row.folder) {
-            folds.emplace(row.path, row.folded);
+    _listed.clear();
+    reset();
+    search();
+    changed();
+}
+
+void BrowserBridge::list(const std::string &folder) {
+    reset();
+    _listed = folder;
+    read(folder);
+    search();
+}
+
+void BrowserBridge::reset() {
+    State::BrowserState &state = State::get().browser;
+
+    _reading.request_stop();
+    _reading = std::stop_source();
+
+    release(state.rows);
+    release(state.found);
+    release(state.shown);
+    state.files = 0;
+    state.reads = 0;
+    ++state.listing;
+}
+
+void BrowserBridge::read(const std::string &folder) {
+    ++State::get().browser.reads;
+
+    _worker.run([this, clock = _clock, stop = _reading.get_token(), folder] {
+        std::vector<FileBrowser::Entry> listed =
+                stop.stop_requested() ? std::vector<FileBrowser::Entry>() : FileBrowser::list(folder, Filters::isAddon);
+
+        clock->post([this, stop, folder, found = std::move(listed)] mutable {
+            if (!stop.stop_requested()) {
+                arrive(folder, std::move(found));
+            }
+        });
+    });
+}
+
+void BrowserBridge::arrive(const std::string &folder, std::vector<FileBrowser::Entry> found) {
+    State::BrowserState &state = State::get().browser;
+    std::vector<State::BrowserRow> &rows = state.rows;
+    std::vector<State::BrowserRow> made;
+    size_t at = 0;
+    size_t depth = 0;
+
+    --state.reads;
+
+    if (folder != _listed) {
+        const auto owner = std::ranges::find(rows, folder, &State::BrowserRow::path);
+
+        at = static_cast<size_t>(owner - rows.begin()) + 1;
+        depth = owner->depth + 1;
+
+        // Unfolded again before the first read came back.
+        if (owner->end != at) {
+            return;
         }
     }
 
-    _scanned = folder;
-    _keys.clear();
-    ++state.listing;
-    state.files = 0;
-    state.rows.clear();
-    state.rows.reserve(found.size());
+    made.reserve(found.size());
 
     for (FileBrowser::Entry &entry : found) {
-        for (; above.size() > entry.depth; above.pop_back()) {
-            state.rows[above.back()].end = state.rows.size();
-        }
-
-        if (entry.folder) {
-            above.push_back(state.rows.size());
-        }
-
         state.files += entry.folder ? 0 : 1;
-        _keys.push_back(entry.folder ? std::string() : fileKey(entry.path));
-        state.rows.push_back(State::BrowserRow{
-                .name = std::move(entry.name),
-                .path = std::move(entry.path),
-                .depth = entry.depth,
-                .end = 0,
-                .picks = 0,
-                .folder = entry.folder,
-                .folded = false,
-        });
+        made.push_back(rowOf(entry, depth));
+        made.back().end = entry.folder ? at + made.size() : 0;
     }
 
-    for (const size_t at : above) {
-        state.rows[at].end = state.rows.size();
+    markPicks({made});
+
+    for (State::BrowserRow &row : rows) {
+        row.end += row.end >= at ? made.size() : 0;
     }
 
-    (void)markPicks();
+    rows.insert(rows.begin() + static_cast<std::ptrdiff_t>(at),
+                std::make_move_iterator(made.begin()),
+                std::make_move_iterator(made.end()));
 
-    // A folder new to the listing opens when it holds a pick.
-    for (State::BrowserRow &row : state.rows) {
-        if (row.folder) {
-            const auto known = folds.find(row.path);
+    // A folder opens as it was last turned this session, else when it holds a pick.
+    for (size_t row = at; row < at + made.size(); ++row) {
+        if (rows[row].folder) {
+            const auto known = _folds.find(rows[row].path);
 
-            row.folded = known != folds.end() ? known->second : row.picks == 0;
+            rows[row].folded = known != _folds.end() ? known->second : rows[row].picks == 0;
+
+            if (!rows[row].folded) {
+                read(rows[row].path);
+            }
         }
     }
 
     match();
+    changed();
 }
 
-bool BrowserBridge::markPicks() const {
-    std::vector<State::BrowserRow> &rows = State::get().browser.rows;
+void BrowserBridge::search() {
+    State::BrowserState &state = State::get().browser;
 
-    if (rows.empty()) {
+    _searching.request_stop();
+    _searching = std::stop_source();
+
+    state.searching = !state.filter.empty() && !_listed.empty();
+    state.cut = false;
+
+    // The matches of the last keystroke stay until the next search gives its own.
+    if (!state.searching) {
+        release(state.found);
+        ++state.listing;
+
+        return;
+    }
+
+    std::vector<std::string> open;
+
+    for (const State::BrowserRow &row : state.rows) {
+        if (row.folder && !row.folded) {
+            open.push_back(row.path);
+        }
+    }
+
+    _worker.run([this,
+                 clock = _clock,
+                 stop = _searching.get_token(),
+                 folder = _listed,
+                 needle = state.filter,
+                 first = std::move(open)] {
+        if (stop.stop_requested()) {
+            return;
+        }
+
+        bool matched = false;
+        const bool cut = FileBrowser::search(
+                folder, needle, Filters::isAddon, first, stop, [&](std::vector<FileBrowser::Entry> batch) {
+                    matched = true;
+                    clock->post([this, stop, found = std::move(batch)] mutable {
+                        if (!stop.stop_requested()) {
+                            took(std::move(found));
+                        }
+                    });
+                });
+
+        clock->post([stop, cut, matched] {
+            if (stop.stop_requested()) {
+                return;
+            }
+
+            State::BrowserState &now = State::get().browser;
+
+            now.searching = false;
+            now.cut = cut;
+
+            if (!matched) {
+                release(now.found);
+                ++now.listing;
+                match();
+            }
+
+            changed();
+        });
+    });
+}
+
+void BrowserBridge::took(std::vector<FileBrowser::Entry> found) {
+    State::BrowserState &state = State::get().browser;
+
+    state.found.clear();
+    state.found.reserve(found.size());
+
+    for (FileBrowser::Entry &entry : found) {
+        state.found.push_back(rowOf(entry, entry.depth));
+    }
+
+    ++state.listing;
+
+    markPicks({state.found});
+    match();
+    changed();
+}
+
+bool BrowserBridge::markPicks(const std::initializer_list<std::span<State::BrowserRow>> lists) const {
+    if (std::ranges::all_of(lists, [](const std::span<State::BrowserRow> rows) { return rows.empty(); })) {
         return false;
     }
 
-    std::unordered_set<std::string> listed;
-    std::vector<size_t> above;
+    constexpr auto SEPARATOR = static_cast<char>(std::filesystem::path::preferred_separator);
+    const std::vector<FileEntry> &files = active().files;
+    std::vector<std::string> keys;
+    std::unordered_set<std::string_view> listed;
+    std::unordered_map<std::string_view, int> below;
+
+    // Of the keys in listed and below. The key of a row whose hash is not here is never read.
+    std::unordered_set<size_t> hashes;
     bool moved = false;
 
-    for (const FileEntry &entry : active().files) {
-        listed.insert(fileKey(entry.file));
-    }
+    // Reserved, so the views into the keys stay valid.
+    keys.reserve(files.size());
 
-    for (size_t at = 0; at < rows.size(); ++at) {
-        State::BrowserRow &row = rows[at];
+    for (const FileEntry &entry : files) {
+        const std::string_view key = keys.emplace_back(fileKey(entry.file));
 
-        above.resize(row.depth);
-
-        if (row.folder) {
-            row.picks = 0;
-            above.push_back(at);
-
+        if (!listed.insert(key).second) {
             continue;
         }
 
-        const int picked = listed.contains(_keys[at]) ? 1 : 0;
+        hashes.insert(std::hash<std::string_view>{}(key));
 
-        moved = moved || row.picks != picked;
-        row.picks = picked;
+        for (size_t cut = key.rfind(SEPARATOR); cut != std::string_view::npos && cut > 0;
+             cut = key.rfind(SEPARATOR, cut - 1)) {
+            ++below[key.substr(0, cut)];
+            hashes.insert(std::hash<std::string_view>{}(key.substr(0, cut)));
+        }
+    }
 
-        for (const size_t folder : above) {
-            rows[folder].picks += picked;
+    for (const std::span<State::BrowserRow> rows : lists) {
+        for (State::BrowserRow &row : rows) {
+            const bool near = hashes.contains(row.hash);
+            const std::string key = near ? row.key() : std::string();
+            const bool picked = near && listed.contains(key);
+            const auto under = near && row.folder ? below.find(key) : below.end();
+            const int picks = under != below.end() ? under->second : 0;
+
+            moved = moved || row.picked != picked || row.picks != picks;
+            row.picked = picked;
+            row.picks = picks;
         }
     }
 
@@ -182,35 +341,21 @@ bool BrowserBridge::markPicks() const {
 void BrowserBridge::match() {
     State::BrowserState &state = State::get().browser;
     const std::vector<State::BrowserRow> &rows = state.rows;
-    const std::string needle = Text::lower(state.filter);
-    std::vector<int> above;
-    size_t listed = 0;
 
     state.shown.clear();
 
+    if (!state.filter.empty()) {
+        state.shown.resize(state.found.size());
+        std::iota(state.shown.begin(), state.shown.end(), 0);
+
+        return;
+    }
+
     for (size_t at = 0; at < rows.size(); ++at) {
-        const State::BrowserRow &row = rows[at];
+        state.shown.push_back(static_cast<int>(at));
 
-        if (needle.empty()) {
-            state.shown.push_back(static_cast<int>(at));
-
-            if (row.folder && row.folded) {
-                at = row.end - 1;
-            }
-
-            continue;
-        }
-
-        // The folders above a match are listed with it, once.
-        above.resize(row.depth);
-        listed = std::min(listed, row.depth);
-
-        if (row.folder) {
-            above.push_back(static_cast<int>(at));
-        } else if (!std::ranges::search(row.name, needle, {}, lowered).empty()) {
-            state.shown.insert(state.shown.end(), above.begin() + static_cast<std::ptrdiff_t>(listed), above.end());
-            state.shown.push_back(static_cast<int>(at));
-            listed = above.size();
+        if (rows[at].folder && rows[at].folded) {
+            at = rows[at].end - 1;
         }
     }
 }
@@ -219,7 +364,7 @@ void BrowserBridge::setOpen(const bool open) {
     config().general.fileBrowserOpen = open;
 
     if (open) {
-        _scanned.clear();
+        _listed.clear();
     }
 
     _hub->scheduleSave();
@@ -227,21 +372,31 @@ void BrowserBridge::setOpen(const bool open) {
 }
 
 void BrowserBridge::setFilter(const std::string &value) {
-    State::BrowserState &state = State::get().browser;
+    State::get().browser.filter = value;
 
-    state.filter = value;
+    search();
     match();
-    ++state.rev;
-    State::get().touch();
+    changed();
 }
 
-void BrowserBridge::fold(const int row, const bool folded) {
-    State::BrowserState &state = State::get().browser;
+void BrowserBridge::fold(const std::string &path, const bool folded) {
+    std::vector<State::BrowserRow> &rows = State::get().browser.rows;
+    const auto at = std::ranges::find(rows, path, &State::BrowserRow::path);
 
-    state.rows[static_cast<size_t>(row)].folded = folded;
+    // Listed away while it slid.
+    if (at == rows.end()) {
+        return;
+    }
+
+    at->folded = folded;
+    _folds.insert_or_assign(path, folded);
+
+    if (!folded && at->end == static_cast<size_t>(at - rows.begin()) + 1) {
+        read(path);
+    }
+
     match();
-    ++state.rev;
-    State::get().touch();
+    changed();
 }
 
 void BrowserBridge::setOwnFolder(const std::string &folder) {
@@ -252,7 +407,17 @@ void BrowserBridge::setOwnFolder(const std::string &folder) {
 }
 
 void BrowserBridge::applyPicks(const std::vector<std::string> &paths) const {
-    if (folderInEffect().empty() || !FileBrowser::pick(active().files, _keys, paths)) {
+    const State::BrowserState &state = State::get().browser;
+    std::vector<std::string> picked;
+
+    // Only the rows in the file list can leave it, and the marks say which those are.
+    for (const State::BrowserRow &row : state.filter.empty() ? state.rows : state.found) {
+        if (row.picked) {
+            picked.push_back(row.key());
+        }
+    }
+
+    if (folderInEffect().empty() || !FileBrowser::pick(active().files, picked, paths)) {
         return;
     }
 

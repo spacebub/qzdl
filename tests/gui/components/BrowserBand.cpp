@@ -81,7 +81,14 @@ protected:
         sync();
     }
 
+    // Runs the folder reads and the search under way to their end first.
     void sync() {
+        const State::BrowserState &state = State::get().browser;
+
+        while (state.reads > 0 || state.searching) {
+            ASSERT_TRUE(rig().shell().await());
+        }
+
         rig().shell().advance(0.0);
         _panel->sync();
         screen().ui().relayout();
@@ -147,6 +154,33 @@ TEST_F(BrowserBandTest, AClickTogglesTheFile) {
     clickRow(2);
 
     EXPECT_EQ(picks(), std::vector<std::string>{"b.wad"});
+}
+
+TEST_F(BrowserBandTest, ACtrlClickOrThePlusPicksAFolderAndAPlainClickFoldsIt) {
+    make();
+    clickRow(0, true);
+
+    EXPECT_EQ(picks(), (std::vector<std::string>{"a.wad", "sub"}));
+    EXPECT_TRUE(State::get().browser.rows[0].folded);
+
+    const double edge = rows().box().x + rows().box().w - 18.0;
+
+    for (const int row : {1, 0}) {
+        const double y = rows().box().y + (row * ROW) + (ROW / 2.0);
+
+        ui().motion(edge, y);
+        parts::click(ui(), edge, y);
+        sync();
+    }
+
+    EXPECT_EQ(picks(), (std::vector<std::string>{"a.wad", "two"}));
+
+    clickRow(0);
+    screen().run(20);
+    sync();
+
+    EXPECT_FALSE(State::get().browser.rows[0].folded);
+    EXPECT_EQ(picks(), (std::vector<std::string>{"a.wad", "two"}));
 }
 
 TEST_F(BrowserBandTest, AShiftRunSkipsTheFolderRowsAndASecondShiftClickMovesIt) {
@@ -233,7 +267,7 @@ TEST_F(BrowserBandTest, TheLinesAboveAFolderStayWhileItSlides) {
     }
 }
 
-// A folder listed first moves sub to the row number that two slides shut under.
+// Two folders listed first move sub to the row number that two slides shut under.
 TEST_F(BrowserBandTest, ANewListingDropsTheFolderSlides) {
     make();
     clickRow(0);
@@ -244,14 +278,16 @@ TEST_F(BrowserBandTest, ANewListingDropsTheFolderSlides) {
     sync();
     clickRow(2);
 
-    std::filesystem::create_directories(_folder / "aaa");
-    std::ofstream(_folder / "aaa" / "z.wad") << "x";
+    for (const char *first : {"aaa", "aab"}) {
+        std::filesystem::create_directories(_folder / first);
+        std::ofstream(_folder / first / "z.wad") << "x";
+    }
     rig().config().browser().setOpen(true);
     sync();
     screen().run(20);
     sync();
 
-    ASSERT_EQ(State::get().browser.rows[2].name, "sub");
+    ASSERT_EQ(State::get().browser.rows[2].name(), "sub");
     EXPECT_FALSE(State::get().browser.rows[2].folded);
 }
 
@@ -266,7 +302,7 @@ TEST_F(BrowserBandTest, AFoldedFolderThatHoldsPicksSaysHowMany) {
     sync();
 
     const auto end = [this](const int line) {
-        return BLRectI{static_cast<int>(rows().box().x + rows().box().w) - 90,
+        return BLRectI{static_cast<int>(rows().box().x + rows().box().w) - 110,
                        static_cast<int>(rows().box().y + (line * ROW)) + 6,
                        80,
                        static_cast<int>(ROW) - 12};
@@ -283,13 +319,14 @@ TEST_F(BrowserBandTest, TheFilterOpensTheFoldersAboveAMatchAndKeepsTheHiddenPick
     type(filter(), "e.w");
     sync();
 
-    EXPECT_EQ(State::get().browser.shown, (std::vector<int>{2, 3}));
+    EXPECT_EQ(State::get().browser.shown, (std::vector<int>{0, 1}));
+    EXPECT_EQ(State::get().browser.found[1].name(), "e.wad");
 
     clickRow(0);
     clickRow(1);
 
     EXPECT_EQ(picks(), (std::vector<std::string>{"a.wad", "e.wad"}));
-    EXPECT_TRUE(State::get().browser.rows[2].folded);
+    EXPECT_TRUE(State::get().browser.rows[1].folded);
 }
 
 TEST_F(BrowserBandTest, CtrlAPicksEveryFileShown) {
@@ -353,6 +390,24 @@ TEST_F(BrowserBandTest, TheBandSlidesWithoutALayout) {
     EXPECT_EQ(off.pixels, 0U) << off;
 }
 
+TEST_F(BrowserBandTest, TheRowsGoOnceTheBandHasSlidShutAndComeBackWhenItOpens) {
+    make();
+    parts::click(ui(), band().box().x + 60.0, band().box().y + 15.0);
+    sync();
+
+    EXPECT_EQ(State::get().browser.rows.size(), 5U) << "the rows slide away with the band";
+
+    screen().run(20);
+    sync();
+
+    EXPECT_EQ(State::get().browser.rows.capacity(), 0U);
+
+    parts::click(ui(), band().box().x + 60.0, band().box().y + 15.0);
+    sync();
+
+    EXPECT_EQ(State::get().browser.rows.size(), 5U);
+}
+
 TEST_F(BrowserBandTest, ClickingTheHeaderFoldsAndStoresIt) {
     make();
     parts::click(ui(), band().box().x + 60.0, band().box().y + 15.0);
@@ -383,7 +438,7 @@ TEST_F(BrowserBandTest, TheMenuSetsAndClearsTheOwnFolder) {
     clickMenu(1);
 
     EXPECT_TRUE(Session::get().config().activeProfile().fileBrowserFolder.empty());
-    EXPECT_EQ(State::get().browser.rows.size(), 7U);
+    EXPECT_EQ(State::get().browser.rows.size(), 5U);
 }
 
 TEST_F(BrowserBandTest, OpenTheBandTakesTwoThirdsWhateverTheListHolds) {

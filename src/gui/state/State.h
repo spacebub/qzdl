@@ -24,6 +24,7 @@
 #include <vector>
 
 #include "core/config/Config.h"
+#include "core/config/FileBrowser.h"
 #include "core/config/Options.h"
 #include "core/launch/Arguments.h"
 #include "core/launch/Dialect.h"
@@ -564,18 +565,15 @@ struct Cfg {
 #endif
 };
 
-// A file, or a folder that holds the rows after it up to `end`.
-struct BrowserRow {
-    std::string name;
-    std::string path;
-    size_t depth = 0;
-    size_t end = 0;
-
-    // The files in the file list of the active profile, at or below the row.
-    int picks = 0;
-
-    bool folder = false;
+// A file, or a folder that holds the rows after it up to `end`. The picks are matched by the key.
+struct BrowserRow : FileBrowser::Entry {
+    // The row itself is in the file list.
+    bool picked = false;
     bool folded = false;
+
+    // The files of the active profile below a folder, read or not.
+    int picks = 0;
+    size_t end = 0;
 };
 
 // The file browser under the add-ons, shown while Cfg::fileBrowser is on.
@@ -583,7 +581,8 @@ struct BrowserState {
     // Bumped when anything below changed.
     int rev = 0;
 
-    // Bumped when the folder is listed again, which numbers the rows anew.
+    // Bumped when the rows on screen are replaced. The rows a folder read brings land after the folder and move only
+    // the rows below.
     int listing = 0;
 
     bool open = false;
@@ -592,14 +591,24 @@ struct BrowserState {
     std::string folder;
     bool ownFolder = false;
 
-    // The tree in display order, and how many of its rows are files.
+    // The tree read so far in display order, and how many of its rows are files. A folder is read once it opens.
     std::vector<BrowserRow> rows;
     size_t files = 0;
 
+    // Folder reads under way.
+    int reads = 0;
+
     std::string filter;
 
-    // The rows on screen, by index: with no filter those no folded folder holds, else the matching files and the
-    // folders above them.
+    // While the filter is set: the matching files below the folder and the folders above them, in display order.
+    std::vector<BrowserRow> found;
+    bool searching = false;
+
+    // The last search stopped at its match or time limit.
+    bool cut = false;
+
+    // The rows on screen, by index into rows, or into found while the filter is set. With no filter those no folded
+    // folder holds.
     std::vector<int> shown;
 };
 

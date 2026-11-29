@@ -499,4 +499,65 @@ const Tree &tree(const int count, const int levels) {
     return made.emplace(std::pair{count, levels}, std::move(out)).first->second;
 }
 
+const Tree &wide(const int count) {
+    static std::map<int, Tree> made;
+
+    if (const auto found = made.find(count); found != made.end()) {
+        return found->second;
+    }
+
+    Tree out{.root = shelf() / ("wide-" + std::to_string(count)), .files = {}};
+
+    std::filesystem::create_directories(out.root);
+
+    for (int at = 0; at < count; ++at) {
+        const std::string name = bench::Fixtures::words(2, static_cast<unsigned>(at) + 7U) + " " + std::to_string(at);
+
+        if (at % 50 == 0) {
+            std::filesystem::create_directories(out.root / name);
+        } else if (at % 5 == 0) {
+            std::ofstream(out.root / (name + ".txt"));
+        } else {
+            out.files.push_back((out.root / (name + (at % 3 == 0 ? ".pk3" : ".wad"))).generic_string());
+            std::ofstream(out.files.back());
+        }
+    }
+
+    return made.emplace(count, std::move(out)).first->second;
+}
+
+const Tree &forest() {
+    static const Tree made = [] {
+        constexpr std::array FAN = {10, 10, 10, 10, 2};
+        Tree out{.root = shelf() / "forest", .files = {}};
+        std::vector<std::filesystem::path> level = {out.root};
+
+        for (const int fan : FAN) {
+            std::vector<std::filesystem::path> below;
+
+            for (const std::filesystem::path &folder : level) {
+                for (int at = 0; at < fan; ++at) {
+                    const auto seed = static_cast<unsigned>(below.size());
+
+                    below.push_back(folder / (bench::Fixtures::words(1, seed * 7U) + " " + std::to_string(at)));
+                }
+            }
+
+            level = std::move(below);
+        }
+
+        for (size_t at = 0; at < level.size(); ++at) {
+            std::filesystem::create_directories(level[at]);
+            std::ofstream(level[at] / "titlepic.png");
+            out.files.push_back(
+                    (level[at] / ((at % 20 == 0 ? "zq" : "map") + std::to_string(at) + ".wad")).generic_string());
+            std::ofstream(out.files.back());
+        }
+
+        return out;
+    }();
+
+    return made;
+}
+
 }

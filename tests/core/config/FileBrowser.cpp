@@ -15,11 +15,14 @@
  * along with this program. If not, see <http://www.gnu.org/licenses/>.
  */
 
+#include <cstddef>
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
+#include <stop_token>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include <gtest/gtest.h>
@@ -72,6 +75,24 @@ bool wad(const std::string_view name) {
 void touch(const fs::path &file) {
     fs::create_directories(file.parent_path());
     std::ofstream(file) << "x";
+}
+
+// The rows of the last post the search made, a line each, indented by depth.
+std::string searched(const fs::path &folder,
+                     const std::string_view needle,
+                     const std::vector<std::string> &first = {},
+                     const std::size_t matches = FileBrowser::SEARCH_MATCHES) {
+    std::vector<FileBrowser::Entry> last;
+    std::string tree;
+    const auto keep = [&last](std::vector<FileBrowser::Entry> found) { last = std::move(found); };
+
+    FileBrowser::search(folder, needle, wad, first, std::stop_token(), keep, matches);
+
+    for (const FileBrowser::Entry &entry : last) {
+        tree += std::string(entry.depth * 2, ' ') + std::string(entry.name()) + (entry.folder ? "/" : "") + "\n";
+    }
+
+    return tree;
 }
 
 }
@@ -137,56 +158,103 @@ TEST(FileBrowserPick, APickTheListHoldsIsNotAddedTwice) {
     EXPECT_EQ(spelled(files), "a.wad:1");
 }
 
-TEST(FileBrowserScan, ListsTheTreeFoldersFirstInNaturalOrderAndLeavesEmptyAndHiddenFoldersOut) {
+TEST(FileBrowserList, ListsOneFolderFoldersFirstInNaturalOrderAndLeavesHiddenFoldersOut) {
     const fs::path folder = tests::Sandbox::scratch("browser") / "maps";
 
     touch(folder / "MAP10.wad");
     touch(folder / "map2.wad");
     touch(folder / "notes.txt");
-    touch(folder / "sub" / "deep" / "b.pk3");
     touch(folder / "sub" / "a.wad");
-    touch(folder / "megawads" / "Zed.WAD");
     touch(folder / "texts" / "readme.txt");
     touch(folder / ".cache" / "old.wad");
-    fs::create_directories(folder / "empty" / "inner");
+    fs::create_directories(folder / "empty");
 
-    const std::vector<FileBrowser::Entry> found = FileBrowser::scan(folder, wad);
-    std::string tree;
+    const std::vector<FileBrowser::Entry> found = FileBrowser::list(folder, wad);
+    std::string names;
 
     for (const FileBrowser::Entry &entry : found) {
-        tree += std::string(entry.depth * 2, ' ') + entry.name + (entry.folder ? "/" : "") + "\n";
+        names += std::string(entry.name()) + (entry.folder ? "/ " : " ");
     }
 
-    EXPECT_EQ(tree, "megawads/\n  Zed.WAD\nsub/\n  deep/\n    b.pk3\n  a.wad\nmap2.wad\nMAP10.wad\n");
-    EXPECT_EQ(found[3].path, (folder / "sub" / "deep").generic_string());
+    EXPECT_EQ(names, "empty/ sub/ texts/ map2.wad MAP10.wad ");
+    EXPECT_EQ(found[1].path, (folder / "sub").generic_string());
+    EXPECT_EQ(found[1].key(), fileKey((folder / "sub").generic_string()));
 }
 
-TEST(FileBrowserScan, TheWalkStopsAfterTheCapCountingFolders) {
+TEST(FileBrowserList, TheCapCountsTheRowsListedWithFolders) {
     const fs::path folder = tests::Sandbox::scratch("browser") / "capped";
+
+    touch(folder / "a.wad");
+    touch(folder / "b.wad");
+    touch(folder / "notes.txt");
+    touch(folder / "sub" / "c.wad");
+
+    EXPECT_EQ(FileBrowser::list(folder, wad, 2).size(), 2U);
+    EXPECT_EQ(FileBrowser::list(folder, wad, 3).size(), 3U);
+    EXPECT_EQ(FileBrowser::list(folder, wad).size(), 3U);
+}
+
+TEST(FileBrowserList, AFolderThatIsNotThereListsNothing) {
+    EXPECT_TRUE(FileBrowser::list(tests::Sandbox::scratch("browser") / "none", wad).empty());
+    EXPECT_TRUE(FileBrowser::list("", wad).empty());
+}
+
+TEST(FileBrowserSearch, FindsDeepFilesInAnyCaseWithTheFoldersAboveThemInDisplayOrder) {
+    const fs::path folder = tests::Sandbox::scratch("browser") / "found";
+
+    touch(folder / "MAP01.wad");
+    touch(folder / "other.wad");
+    touch(folder / "sub" / "deep" / "map02.pk3");
+    touch(folder / "sub" / "skip.wad");
+    touch(folder / "sub" / "map03.txt");
+    touch(folder / "megawads" / "Map04.WAD");
+    touch(folder / "texts" / "map05.txt");
+
+    EXPECT_EQ(searched(folder, "Map0"), "megawads/\n  Map04.WAD\nsub/\n  deep/\n    map02.pk3\nMAP01.wad\n");
+}
+
+TEST(FileBrowserSearch, TheOpenFoldersAreSearchedFirstAndTheMatchCapEndsIt) {
+    const fs::path folder = tests::Sandbox::scratch("browser") / "levels";
+
+    touch(folder / "a.wad");
+    touch(folder / "x" / "y" / "z" / "deep.wad");
+    touch(folder / "x" / "y" / "z" / "deeper.wad");
+
+    EXPECT_EQ(searched(folder, ".wad", {}, 1), "a.wad\n");
+    EXPECT_TRUE(searched(folder, ".wad", {(folder / "x" / "y" / "z").generic_string()}, 1)
+                        .starts_with("x/\n  y/\n    z/\n      deep"));
+    EXPECT_EQ(searched(folder, ".wad", {(folder / "x" / "y" / "z").generic_string()}),
+              "x/\n  y/\n    z/\n      deep.wad\n      deeper.wad\na.wad\n")
+            << "a folder searched first is not searched again";
+}
+
+TEST(FileBrowserSearch, AStopEndsTheWalkBeforeItGoesDeeper) {
+    const fs::path folder = tests::Sandbox::scratch("browser") / "stopped";
+    std::stop_source stop;
+    int posts = 0;
 
     touch(folder / "a.wad");
     touch(folder / "sub" / "b.wad");
 
-    EXPECT_EQ(FileBrowser::scan(folder, wad, 2).size(), 1U);
-    EXPECT_EQ(FileBrowser::scan(folder, wad).size(), 3U);
+    FileBrowser::search(folder, ".wad", wad, {}, stop.get_token(), [&](std::vector<FileBrowser::Entry> found) {
+        ++posts;
+        EXPECT_EQ(found.size(), 1U);
+        stop.request_stop();
+    });
+
+    EXPECT_EQ(posts, 1);
 }
 
-TEST(FileBrowserScan, AFolderThatIsNotThereListsNothing) {
-    EXPECT_TRUE(FileBrowser::scan(tests::Sandbox::scratch("browser") / "none", wad).empty());
-    EXPECT_TRUE(FileBrowser::scan("", wad).empty());
-}
-
-TEST(FileBrowserScan, AFolderThatCannotBeReadIsLeftOut) {
+TEST(FileBrowserSearch, AFolderThatCannotBeReadListsNothingInside) {
     const fs::path folder = tests::Sandbox::scratch("browser") / "locked";
 
     touch(folder / "a.wad");
     touch(folder / "shut" / "b.wad");
     fs::permissions(folder / "shut", fs::perms::none);
 
-    const std::vector<FileBrowser::Entry> found = FileBrowser::scan(folder, wad);
+    const std::string found = searched(folder, ".wad");
 
     fs::permissions(folder / "shut", fs::perms::owner_all);
 
-    ASSERT_EQ(found.size(), 1U);
-    EXPECT_EQ(found[0].name, "a.wad");
+    EXPECT_EQ(found, "a.wad\n");
 }

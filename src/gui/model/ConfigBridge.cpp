@@ -34,7 +34,7 @@ ConfigBridge::ConfigBridge(Clock *clock, Notifier *notifier, Runs *runs)
       _settings(notifier, this),
       _library(notifier, this),
       _groups(notifier, this),
-      _browser(notifier, this) {
+      _browser(clock, notifier, this) {
     reload();
 }
 

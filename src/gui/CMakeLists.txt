@@ -45,6 +45,7 @@ add_executable(qzdl_gui
         services/RunLog.h
         services/Runs.cpp
         services/Runs.h
+        services/Worker.h
         # pages: one per page the user can be on
         pages/EnginesPage.cpp
         pages/EnginesPage.h

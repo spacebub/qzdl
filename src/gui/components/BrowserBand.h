@@ -31,7 +31,7 @@
 namespace components {
 
 // The tree of the file browser. A click on a file picks it the way the file picker marks one, and a click on a
-// folder folds it.
+// folder folds it. The plus at the end of a folder row, or a Ctrl click, picks the folder itself.
 class BrowserRows : public ttk::Scroll {
 public:
     static constexpr double ROW = 34.0;
@@ -84,8 +84,8 @@ private:
 
     void paintRow(const ttk::Painter &painter, const BLRect &box, int line) const;
 
-    // Picks the selected files. The picks not shown stay.
-    void apply() const;
+    // Picks the selected files, and the picked folders with the row `flipped` turned over. The picks not shown stay.
+    void apply(int flipped = -1) const;
 
     // The line under `y`, or -1.
     [[nodiscard]] int lineUnder(double y) const;

@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- The file browser can pick a whole folder as an add-on. Click the plus at the end of the folder
+  row, or Ctrl+click the folder
+
+### Fixed
+
+- The file browser lists every folder. A large subfolder no longer hides the folders after it,
+  and folders without add-ons show too
+- The file browser no longer holds up the window while it reads a large folder or a whole drive.
+  A folder is read when it opens
+- The file browser filter finds files deep in folders that were never opened
+
 ## 4.7.0 - 2026-11-28
 
 ### Added

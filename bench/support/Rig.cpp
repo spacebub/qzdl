@@ -38,7 +38,7 @@ Rig::Rig(Canvas &canvas)
     : _canvas(canvas),
       _art(&_shell),
       _runs(&_shell),
-      _config(&_shell, &_notifier, &_runs),
+      _config(&_posts, &_notifier, &_runs),
       _files(&_notifier),
       _downloads(&_shell, &_notifier),
       _reach{

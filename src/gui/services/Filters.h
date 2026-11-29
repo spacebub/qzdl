@@ -32,6 +32,10 @@ const std::vector<std::string> &game();
 // Every game kind, and the patches, demos and configs the add-on list takes as well.
 const std::vector<std::string> &addon();
 
+// Whether `name` passes addon(). The search asks this of every file it reads, so the endings are taken from the
+// patterns once.
+[[nodiscard]] bool isAddon(std::string_view name);
+
 const std::vector<std::string> &port();
 const std::vector<std::string> &zdl();
 const std::vector<std::string> &config();

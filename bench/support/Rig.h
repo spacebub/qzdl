@@ -16,6 +16,12 @@
  */
 #pragma once
 
+#include <cstddef>
+#include <functional>
+#include <mutex>
+#include <utility>
+#include <vector>
+
 #include "ttk/dialogs/DialogLayer.h"
 #include "ttk/notices/Toasts.h"
 #include "ttk/shell/Shell.h"
@@ -33,6 +39,50 @@
 #include "support/Canvas.h"
 
 namespace bench {
+
+// The timers of a Shell that is never started, and what is posted kept until a benchmark drains it.
+class Posts final : public ttk::Clock {
+public:
+    explicit Posts(ttk::Clock &timers) : _timers(timers) {}
+
+    int every(const double seconds, std::function<void()> what) override {
+        return _timers.every(seconds, std::move(what));
+    }
+
+    int after(const double seconds, std::function<void()> what) override {
+        return _timers.after(seconds, std::move(what));
+    }
+
+    void cancel(const int id) override { _timers.cancel(id); }
+
+    void post(std::function<void()> what) override {
+        const std::scoped_lock hold(_guard);
+
+        _posted.push_back(std::move(what));
+    }
+
+    // Runs what was posted so far, as a turn of the frame loop would, and says how much that was.
+    std::size_t drain() {
+        std::vector<std::function<void()>> taken;
+
+        {
+            const std::scoped_lock hold(_guard);
+
+            taken.swap(_posted);
+        }
+
+        for (const std::function<void()> &what : taken) {
+            what();
+        }
+
+        return taken.size();
+    }
+
+private:
+    ttk::Clock &_timers;
+    std::mutex _guard;
+    std::vector<std::function<void()>> _posted;
+};
 
 // App without the window: the same services, the same tree and the same sync,
 // mounted in a Canvas. The Shell it holds is never started.
@@ -64,6 +114,9 @@ public:
     void still();
 
     ConfigBridge &config() { return _config; }
+
+    // What the config bridge posts from its threads.
+    Posts &posts() { return _posts; }
     ttk::Notifier &notify() { return _notifier; }
     Runs &runs() { return _runs; }
 
@@ -85,6 +138,7 @@ private:
     Canvas &_canvas;
 
     ttk::Shell _shell;
+    Posts _posts{_shell};
 
     ttk::Notifier _notifier;
     IwadArt _art;

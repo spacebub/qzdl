@@ -40,7 +40,7 @@ protected:
     [[nodiscard]] std::string map(const std::string &name) const { return maps() + "/" + name; }
 
     // Alpha with one add-on and a.wad picked, from a folder of three maps and a text file.
-    void loaded(const bool on = true, const bool open = true) const {
+    void loaded(const bool on = true, const bool open = true) {
         model::write(folder() / "maps" / "a.wad");
         model::write(folder() / "maps" / "b.wad");
         model::write(folder() / "maps" / "sub" / "c.pk3");
@@ -58,13 +58,22 @@ protected:
         };
 
         install(made);
+        read();
     }
 
-    static std::vector<std::string> names() {
+    // Runs the folder reads and the search under way to their end.
+    void read() {
+        while (state().reads > 0 || state().searching) {
+            ASSERT_TRUE(shell.await());
+        }
+    }
+
+    static std::vector<std::string> names(const std::vector<State::BrowserRow> &rows = state().rows) {
         std::vector<std::string> out;
 
-        for (const State::BrowserRow &row : state().rows) {
-            out.push_back(row.name + (row.folder ? "/" : "") + std::string(static_cast<size_t>(row.picks), '*'));
+        for (const State::BrowserRow &row : rows) {
+            out.push_back(std::string(row.name()) + (row.folder ? "/" : "")
+                          + std::string(static_cast<size_t>(row.picks + (row.picked ? 1 : 0)), '*'));
         }
 
         return out;
@@ -81,18 +90,25 @@ protected:
     }
 };
 
-TEST_F(BrowserBridgeTest, TheFolderIsListedWithThePicksMarked) {
+TEST_F(BrowserBridgeTest, OnlyTheTopLevelIsReadUntilAFolderUnfolds) {
     loaded();
+
+    EXPECT_EQ(names(), (std::vector<std::string>{"sub/", "a.wad*", "b.wad"}));
+    EXPECT_EQ(state().files, 2U);
+    EXPECT_EQ(state().folder, maps());
+    EXPECT_FALSE(state().ownFolder);
+    EXPECT_TRUE(state().open);
+    EXPECT_EQ(state().shown, (std::vector<int>{0, 1, 2}));
+
+    browser().fold(state().rows[0].path, false);
+    read();
 
     EXPECT_EQ(names(), (std::vector<std::string>{"sub/", "c.pk3", "a.wad*", "b.wad"}));
     EXPECT_EQ(state().rows[1].path, map("sub/c.pk3"));
     EXPECT_EQ(state().rows[1].depth, 1U);
     EXPECT_EQ(state().rows[0].end, 2U);
     EXPECT_EQ(state().files, 3U);
-    EXPECT_EQ(state().folder, maps());
-    EXPECT_FALSE(state().ownFolder);
-    EXPECT_TRUE(state().open);
-    EXPECT_EQ(state().shown, (std::vector<int>{0, 2, 3}));
+    EXPECT_EQ(state().shown, (std::vector<int>{0, 1, 2, 3}));
 }
 
 TEST_F(BrowserBridgeTest, NothingIsListedWhileTheSwitchIsOff) {
@@ -102,9 +118,14 @@ TEST_F(BrowserBridgeTest, NothingIsListedWhileTheSwitchIsOff) {
     EXPECT_EQ(state().folder, "");
 
     bridge().settings().setFileBrowser(true);
+    read();
 
     EXPECT_TRUE(cfg().fileBrowser);
-    EXPECT_EQ(names().size(), 4U);
+    EXPECT_EQ(names().size(), 3U);
+
+    bridge().settings().setFileBrowser(false);
+
+    EXPECT_TRUE(state().rows.empty());
 }
 
 TEST_F(BrowserBridgeTest, AFoldedBandListsTheFolderOnlyOnceItOpens) {
@@ -114,13 +135,15 @@ TEST_F(BrowserBridgeTest, AFoldedBandListsTheFolderOnlyOnceItOpens) {
     EXPECT_EQ(state().folder, maps());
 
     browser().setOpen(true);
+    read();
 
-    EXPECT_EQ(names(), (std::vector<std::string>{"sub/", "c.pk3", "a.wad*", "b.wad"}));
+    EXPECT_EQ(names(), (std::vector<std::string>{"sub/", "a.wad*", "b.wad"}));
 
     browser().setOpen(false);
-    bridge().lists().addFiles({map("b.wad")});
+    browser().drop();
 
-    EXPECT_EQ(names(), (std::vector<std::string>{"sub/", "c.pk3", "a.wad*", "b.wad"})) << "folded rows stay";
+    EXPECT_TRUE(state().rows.empty());
+    EXPECT_EQ(state().rows.capacity(), 0U);
 }
 
 TEST_F(BrowserBridgeTest, AFileListChangeMarksThePicksWithoutListingAgain) {
@@ -129,16 +152,17 @@ TEST_F(BrowserBridgeTest, AFileListChangeMarksThePicksWithoutListingAgain) {
 
     const int rev = state().rev;
 
-    bridge().lists().addFiles({map("b.wad")});
+    bridge().lists().addFiles({map("b.wad"), map("sub/c.pk3")});
 
-    EXPECT_EQ(names(), (std::vector<std::string>{"sub/", "c.pk3", "a.wad*", "b.wad*"}));
+    EXPECT_EQ(names(), (std::vector<std::string>{"sub/*", "a.wad*", "b.wad*"}));
     EXPECT_GT(state().rev, rev);
 
     browser().setOpen(true);
+    read();
 
     EXPECT_TRUE(state().open);
     EXPECT_TRUE(config().general.fileBrowserOpen);
-    EXPECT_EQ(names(), (std::vector<std::string>{"sub/", "c.pk3", "a.wad*", "b.wad*", "d.wad"}));
+    EXPECT_EQ(names(), (std::vector<std::string>{"sub/*", "c.pk3*", "a.wad*", "b.wad*", "d.wad"}));
 }
 
 TEST_F(BrowserBridgeTest, NewPicksReplaceTheOldOnesInTheFileListAndAreSaved) {
@@ -149,7 +173,7 @@ TEST_F(BrowserBridgeTest, NewPicksReplaceTheOldOnesInTheFileListAndAreSaved) {
     const std::vector<std::string> want = {"/addons/one.wad", map("b.wad"), map("sub/c.pk3")};
 
     EXPECT_EQ(files(), want);
-    EXPECT_EQ(names(), (std::vector<std::string>{"sub/*", "c.pk3*", "a.wad", "b.wad*"}));
+    EXPECT_EQ(names(), (std::vector<std::string>{"sub/*", "a.wad", "b.wad*"}));
     ASSERT_EQ(cfg().files.size(), 3U);
     EXPECT_EQ(cfg().files[1].name, "b.wad");
 
@@ -168,6 +192,7 @@ TEST_F(BrowserBridgeTest, TheOwnFolderOfAProfileWinsUntilItIsCleared) {
     loaded();
 
     browser().setOwnFolder(other());
+    read();
 
     EXPECT_EQ(config().activeProfile().fileBrowserFolder, other());
     EXPECT_TRUE(state().ownFolder);
@@ -175,10 +200,11 @@ TEST_F(BrowserBridgeTest, TheOwnFolderOfAProfileWinsUntilItIsCleared) {
     EXPECT_EQ(names(), (std::vector<std::string>{"x.wad"}));
 
     browser().setOwnFolder({});
+    read();
 
     EXPECT_TRUE(config().activeProfile().fileBrowserFolder.empty());
     EXPECT_FALSE(state().ownFolder);
-    EXPECT_EQ(names().size(), 4U);
+    EXPECT_EQ(names().size(), 3U);
 }
 
 TEST_F(BrowserBridgeTest, AnotherProfileListsItsOwnFolder) {
@@ -186,6 +212,7 @@ TEST_F(BrowserBridgeTest, AnotherProfileListsItsOwnFolder) {
     config().profiles[1].fileBrowserFolder = other();
 
     bridge().profile().setProfileIndex(1);
+    read();
 
     EXPECT_EQ(names(), (std::vector<std::string>{"x.wad"}));
     EXPECT_TRUE(state().ownFolder);
@@ -194,31 +221,37 @@ TEST_F(BrowserBridgeTest, AnotherProfileListsItsOwnFolder) {
 TEST_F(BrowserBridgeTest, TheFilterLetsThroughNamesThatHoldItInAnyCase) {
     loaded();
 
-    BrowserBridge::setFilter("B.W");
+    browser().setFilter("B.W");
+    read();
 
     EXPECT_EQ(state().filter, "B.W");
-    EXPECT_EQ(state().shown, (std::vector<int>{3}));
+    EXPECT_EQ(names(state().found), std::vector<std::string>{"b.wad"});
+    EXPECT_EQ(state().shown, (std::vector<int>{0}));
 
-    BrowserBridge::setFilter("");
+    browser().setFilter("");
 
-    EXPECT_EQ(state().shown, (std::vector<int>{0, 2, 3}));
+    EXPECT_EQ(state().shown, (std::vector<int>{0, 1, 2}));
+    EXPECT_EQ(state().found.capacity(), 0U);
 }
 
-TEST_F(BrowserBridgeTest, TheFilterOpensTheFoldersAboveAMatchAndTheFoldsComeBack) {
+TEST_F(BrowserBridgeTest, TheFilterFindsFilesInFoldersNeverOpenedAndTheFoldsComeBack) {
     loaded();
     model::write(folder() / "maps" / "sub" / "deep" / "e.pk3");
     browser().setOpen(true);
+    read();
 
-    ASSERT_EQ(names(), (std::vector<std::string>{"sub/", "deep/", "e.pk3", "c.pk3", "a.wad*", "b.wad"}));
-    EXPECT_EQ(state().shown, (std::vector<int>{0, 4, 5}));
+    ASSERT_EQ(names(), (std::vector<std::string>{"sub/", "a.wad*", "b.wad"}));
 
-    BrowserBridge::setFilter("pk3");
+    browser().setFilter("pk3");
+    read();
 
+    EXPECT_EQ(names(state().found), (std::vector<std::string>{"sub/", "deep/", "e.pk3", "c.pk3"}));
     EXPECT_EQ(state().shown, (std::vector<int>{0, 1, 2, 3}));
 
-    BrowserBridge::setFilter("");
+    browser().setFilter("");
 
-    EXPECT_EQ(state().shown, (std::vector<int>{0, 4, 5}));
+    EXPECT_EQ(names(), (std::vector<std::string>{"sub/", "a.wad*", "b.wad"}));
+    EXPECT_EQ(state().shown, (std::vector<int>{0, 1, 2}));
 }
 
 TEST_F(BrowserBridgeTest, AFolderHoldingAPickStartsOpenAndCountsThePicksBelow) {
@@ -228,6 +261,7 @@ TEST_F(BrowserBridgeTest, AFolderHoldingAPickStartsOpenAndCountsThePicksBelow) {
             {.file = map("sub/deep/e.pk3"), .enabled = true, .gone = false, .group = 0});
     browser().setOwnFolder(other());
     browser().setOwnFolder({});
+    read();
 
     EXPECT_EQ(names(), (std::vector<std::string>{"sub/*", "deep/*", "e.pk3*", "c.pk3", "a.wad*", "b.wad"}));
     EXPECT_EQ(state().shown, (std::vector<int>{0, 1, 2, 3, 4, 5}));
@@ -239,15 +273,18 @@ TEST_F(BrowserBridgeTest, AFolderHoldingAPickStartsOpenAndCountsThePicksBelow) {
 
 TEST_F(BrowserBridgeTest, AFoldHidesTheRowsBelowAndOutlivesARescan) {
     loaded();
-    BrowserBridge::fold(0, false);
+    browser().fold(state().rows[0].path, false);
+    read();
 
     EXPECT_EQ(state().shown, (std::vector<int>{0, 1, 2, 3}));
 
     browser().setOpen(true);
+    read();
 
     EXPECT_FALSE(state().rows[0].folded);
+    EXPECT_EQ(state().rows.size(), 4U);
 
-    BrowserBridge::fold(0, true);
+    browser().fold(state().rows[0].path, true);
 
     EXPECT_EQ(state().shown, (std::vector<int>{0, 2, 3}));
 }
@@ -258,9 +295,10 @@ TEST_F(BrowserBridgeTest, AFolderTypedInSettingsIsListedOnceTheTypingPauses) {
     bridge().settings().setFileBrowserFolder(other());
 
     EXPECT_EQ(cfg().fileBrowserFolder, other());
-    EXPECT_EQ(names().size(), 4U);
+    EXPECT_EQ(names().size(), 3U);
 
     settle();
+    read();
 
     EXPECT_EQ(names(), (std::vector<std::string>{"x.wad"}));
 }
