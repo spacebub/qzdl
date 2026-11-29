@@ -20,7 +20,6 @@
 #include <bitset>
 #include <cstddef>
 #include <cstdint>
-#include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <optional>
@@ -35,6 +34,7 @@
 #include "core/util/FileCache.h"
 #include "core/wad/HexenMapInfo.h"
 #include "core/wad/MapFile.h"
+#include "core/wad/Script.h"
 #include "core/wad/Wad.h"
 
 using namespace ttk;
@@ -44,9 +44,6 @@ namespace HexenMapInfo {
 namespace {
 
 constexpr int LAST_LISTED = 99;
-
-// A longer token is cut there, and the rest of it is the next token.
-constexpr size_t LONGEST_TOKEN = 63;
 
 // The real Hexen MAPINFO is a few kilobytes.
 constexpr std::int64_t LONGEST_MAPINFO = std::int64_t{1024} * 1024;
@@ -82,106 +79,6 @@ constexpr std::array KEYWORDS = std::to_array<Keyword>({
         {"CD_INTERMISSION_TRACK", false, true},
         {"CD_TITLE_TRACK", false, true},
 });
-
-// The port compares a plain char. On x86, where it mostly runs, char is signed, so bytes from 128 up are blank.
-// Every build here reads them that way.
-bool blank(const char letter) {
-    return static_cast<signed char>(letter) <= ' ';
-}
-
-class Script {
-public:
-    explicit Script(const std::string_view text) : _text(text) {}
-
-    // False at the end of the text.
-    bool next() {
-        if (_again) {
-            _again = false;
-
-            return true;
-        }
-
-        if (!skipToToken()) {
-            return false;
-        }
-
-        _token.clear();
-
-        if (_text[_at] == '"') {
-            ++_at;
-
-            while (_at < _text.size() && _text[_at] != '"') {
-                _token += _text[_at++];
-
-                if (_token.size() == LONGEST_TOKEN) {
-                    break;
-                }
-            }
-
-            ++_at;
-        } else {
-            while (_at < _text.size() && !blank(_text[_at]) && _text[_at] != ';') {
-                _token += _text[_at++];
-
-                if (_token.size() == LONGEST_TOKEN) {
-                    break;
-                }
-            }
-        }
-
-        return true;
-    }
-
-    // A whole number as strtol reads it, so 0x and a leading zero pick the base. The cut to int matches the port
-    // built for the same system.
-    bool number(int &out) {
-        if (!next()) {
-            return false;
-        }
-
-        char *stop = nullptr;
-        const long value = std::strtol(_token.c_str(), &stop, 0);
-
-        out = static_cast<int>(value);
-
-        return *stop == '\0';
-    }
-
-    // The port compares C strings, so a NUL ends the token there.
-    [[nodiscard]] bool is(const std::string_view word) const {
-        return Text::iequals(std::string_view(_token).substr(0, _token.find('\0')), word);
-    }
-
-    void unget() { _again = true; }
-
-private:
-    bool skipToToken() {
-        while (true) {
-            while (_at < _text.size() && blank(_text[_at])) {
-                ++_at;
-            }
-
-            if (_at >= _text.size()) {
-                return false;
-            }
-
-            if (_text[_at] != ';') {
-                return true;
-            }
-
-            while (_text[_at++] != '\n') {
-                if (_at >= _text.size()) {
-                    return false;
-                }
-            }
-        }
-    }
-
-    std::string_view _text;
-    std::string _token;
-    size_t _at{0};
-    bool _again{false};
-};
 
 const Keyword *keywordOf(const Script &script) {
     for (const Keyword &each : KEYWORDS) {

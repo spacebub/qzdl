@@ -42,6 +42,7 @@
 #include "core/launch/Storage.h"
 #include "core/wad/HexenMapInfo.h"
 #include "core/wad/MapFile.h"
+#include "core/wad/Skills.h"
 
 using namespace ttk;
 
@@ -1014,9 +1015,38 @@ std::vector<std::string> maps(const Config &config) {
     return names;
 }
 
+std::vector<std::string> skills(const Config &config) {
+    const std::string iwad = config.activeIwadFile();
+    const MapFile::Maps *game = iwad.empty() ? nullptr : &MapFile::maps(iwad);
+    std::vector<Skills::Edit> list = Skills::ofGame(game == nullptr ? Skills::Game::unknown : game->game);
+
+    if (!Dialect::of(config).has(Feature::mapinfoSkills)) {
+        return Skills::shown(list);
+    }
+
+    // Before the next maps() call, which ends the answer for the game.
+    if (game != nullptr) {
+        Skills::apply(list, game->skills);
+    }
+
+    for (const FileEntry &entry : config.activeProfile().files) {
+        if (entry.enabled) {
+            Skills::apply(list, MapFile::maps(entry.file).skills);
+        }
+    }
+
+    // The port reads only the first digit of -skill.
+    list.resize(std::min<size_t>(list.size(), 9));
+
+    return Skills::shown(list);
+}
+
 std::string mapsKey(const Config &config) {
     const Profile &profile = config.activeProfile();
+    const Dialect::Traits traits = Dialect::of(config);
     std::string key = config.activeIwadFile();
+
+    key += traits.has(Feature::mapinfoSkills) ? '1' : '0';
 
     for (const FileEntry &entry : profile.files) {
         if (entry.enabled) {
@@ -1026,7 +1056,7 @@ std::string mapsKey(const Config &config) {
         }
     }
 
-    if (const Dialect::Traits traits = Dialect::of(config); warpsByWarpTrans(traits)) {
+    if (warpsByWarpTrans(traits)) {
         const std::filesystem::path portDirectory = Launcher::portPath(config).directory;
 
         // Hexen also loads the files typed on the line, and finds them where it runs.

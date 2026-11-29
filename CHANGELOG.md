@@ -6,6 +6,9 @@
 
 - The file browser can pick a whole folder as an add-on. Click the plus at the end of the folder
   row, or Ctrl+click the folder
+- The Skill list shows the skill names of the game, such as Hurt me plenty for Doom
+- The Skill list shows the skills a mod defines on ports that read them, such as GZDoom
+- The Players and Duplicate tics steppers take a typed number. Click the value to type
 
 ### Fixed
 
@@ -14,6 +17,8 @@
 - The file browser no longer holds up the window while it reads a large folder or a whole drive.
   A folder is read when it opens
 - The file browser filter finds files deep in folders that were never opened
+- The minus button of a stepper, such as Duplicate tics, no longer stays greyed out after the value
+  changes
 
 ## 4.7.0 - 2026-11-28
 

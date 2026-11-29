@@ -217,6 +217,13 @@ bool LibDir::isGame() {
     return !lump("IWADINFO").empty();
 }
 
+// The port reads it from the root only.
+std::string LibDir::mapInfo() {
+    std::string text = fileNamed(_file, "ZMAPINFO");
+
+    return text.empty() ? fileNamed(_file, "MAPINFO") : text;
+}
+
 bool LibDir::isMapXX() {
     const std::filesystem::path maps = mapsDirectory();
 

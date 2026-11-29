@@ -177,7 +177,7 @@ NetPanel::NetPanel(Reach *reach)
     _players = _hosting->append(std::make_unique<Stepper>(
             "Players", [this](const int value) { _reach->config.panels().setPlayers(value); }));
 
-    _players->fixedWidth = 170.0;
+    _players->editable()->fixedWidth = 170.0;
 
     _netPort = _hosting->append(std::make_unique<Field>(
             "Listen on port", [this](const std::string &value) { _reach->config.panels().setNetPort(value); }));
@@ -350,7 +350,7 @@ NetPanel::NetPanel(Reach *reach)
     _dup = knobs->append(std::make_unique<Stepper>("Duplicate tics",
                                                    [this](const int value) { _reach->config.panels().setDup(value); }));
 
-    _dup->range(1, 9)->clearable(0, "Off")->tooltip(
+    _dup->range(1, 9)->clearable(0, "Off")->editable()->tooltip(
             "Sends each tic more than once, which trades bandwidth for a connection that "
             "drops packets");
     _dup->fixedWidth = 170.0;

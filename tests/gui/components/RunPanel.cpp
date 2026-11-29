@@ -373,6 +373,7 @@ TEST_F(RunPanelTest, TheSkillSelectCountsFromOne) {
     what.profiles.front().skill = 4;
     make(std::move(what));
 
+    EXPECT_EQ(State::get().cfg.skills.at(3), "Ultra-Violence.") << "the corpus game is Doom";
     EXPECT_EQ(select("Skill").current(), 3);
 
     press(select("Skill"), Code::Down);

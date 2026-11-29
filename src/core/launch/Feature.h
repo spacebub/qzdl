@@ -35,6 +35,10 @@ enum class Feature : std::uint8_t {
     // Pre-Boom ports find the game through $DOOMWADDIR instead.
     iwad,
     skill,
+
+    // -skill counts through the skills the ZDoom MAPINFO of the loaded files defines.
+    mapinfoSkills,
+
     noMonsters,
     fast,
     warp,

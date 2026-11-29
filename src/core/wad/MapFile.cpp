@@ -43,6 +43,13 @@ const MapFile::Maps &MapFile::maps(const std::string &file) {
             made.names = opened->mapNames();
             made.mapxx = opened->isMapXX();
             made.opened = opened->readable();
+            // Some IWADs, such as Chex Quest, carry a PWAD header.
+            made.game = Skills::gameOf(opened->lumpNames());
+            made.skills = Skills::parse(opened->mapInfo());
+
+            if (std::ranges::any_of(made.skills, [](const Skills::Edit &each) { return each.name.starts_with('$'); })) {
+                Skills::translate(made.skills, opened->language());
+            }
         }
 
         return made;
@@ -105,6 +112,16 @@ size_t past(const std::string_view text, size_t at) {
     return at;
 }
 
+}
+
+std::string MapFile::language() {
+    return lump("LANGUAGE");
+}
+
+std::string MapFile::mapInfo() {
+    std::string text = lump("ZMAPINFO");
+
+    return text.empty() ? lump("MAPINFO") : text;
 }
 
 size_t MapFile::rankOf(const std::span<const std::string_view> names, const std::string_view stem) {

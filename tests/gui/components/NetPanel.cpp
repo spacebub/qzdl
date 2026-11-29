@@ -28,6 +28,7 @@
 #include "ttk/toolkit/controls/Label.h"
 #include "ttk/toolkit/controls/MultistateSwitch.h"
 #include "ttk/toolkit/controls/Stepper.h"
+#include "ttk/toolkit/controls/TextBox.h"
 #include "ttk/toolkit/controls/Toggle.h"
 #include "ttk/toolkit/layout/Collapsible.h"
 
@@ -369,6 +370,15 @@ TEST_F(NetPanelTest, ThePlayersStepperCountsDown) {
     parts::click(ui(), *parts::all<ttk::GlyphButton>(&stepper("Players"))[0]);
 
     EXPECT_EQ(settings().players, 3);
+}
+
+TEST_F(NetPanelTest, AStepperTakesATypedNumber) {
+    make(hosting("gzdoom", 4));
+    type(*parts::all<ttk::TextBox>(&stepper("Players")).front(), "6");
+    type(*parts::all<ttk::TextBox>(&stepper("Duplicate tics")).front(), "3");
+
+    EXPECT_EQ(settings().players, 6);
+    EXPECT_EQ(settings().dup, 3);
 }
 
 TEST_F(NetPanelTest, TheGameTypeSwitchPicksDeathmatch) {

@@ -315,6 +315,7 @@ void ProfileBridge::pushMaps() {
     _mapsKnown = true;
 
     cfg().maps = _maps;
+    cfg().skills = Arguments::skills(config());
 
     State::get().touch();
 }

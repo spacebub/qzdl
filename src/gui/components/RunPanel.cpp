@@ -38,7 +38,6 @@ using namespace ttk;
 
 namespace {
 
-constexpr std::array<std::string_view, 5> SKILLS = {"V. Easy", "Easy", "Medium", "Hard", "V. Hard"};
 constexpr std::array<std::string_view, 4> MONSTERS = {"No monsters", "Fast", "Respawn", "Fast & respawn"};
 
 int indexOf(const std::vector<std::string> &list, const std::string_view wanted) {
@@ -127,7 +126,6 @@ RunPanel::RunPanel(Reach *reach) : _reach(reach) {
             "Skill", [this](const int index) { _reach->config.profile().setSkill(index + 1); }));
 
     _skill->clearable();
-    _skill->set_options(std::vector<std::string>(SKILLS.begin(), SKILLS.end()));
 
     _monsters = pair->append(std::make_unique<Select>("Monsters", [this](const int index) {
         const std::vector<int> &choices = State::get().cfg.monsterChoices;
@@ -222,6 +220,7 @@ void RunPanel::sync() {
         _map->set_current(indexOf(cfg.maps, cfg.warp));
     }
 
+    _skill->set_options(cfg.skills);
     _skill->set_current(cfg.skill - 1);
 
     if (_monsterChoices != cfg.monsterChoices) {

@@ -536,6 +536,7 @@ struct Cfg {
     std::vector<std::string> engineBadges;
 
     std::vector<std::string> maps;
+    std::vector<std::string> skills;
 
     std::string commandLine;
 

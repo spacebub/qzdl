@@ -25,12 +25,16 @@
 #include <string_view>
 #include <vector>
 
+#include "core/wad/Skills.h"
+
 class MapFile {
 public:
     struct Maps {
         bool opened{false};
         bool mapxx{false};
+        Skills::Game game{Skills::Game::unknown};
         std::vector<std::string> names;
+        std::vector<Skills::Edit> skills;
     };
 
     MapFile() = default;
@@ -56,6 +60,12 @@ public:
     virtual std::vector<std::string> mapNames() = 0;
 
     virtual bool isMapXX() = 0;
+
+    // The ZMAPINFO, or the MAPINFO when the file holds no ZMAPINFO.
+    virtual std::string mapInfo();
+
+    // Every LANGUAGE the file holds, one after the other.
+    virtual std::string language();
 
     // False when the file or a part of it could not be read, so its lists may be short.
     // Asked after mapNames.

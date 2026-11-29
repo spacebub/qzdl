@@ -3607,6 +3607,48 @@ TEST_F(ArgumentsOf, TheMapsKeyTellsTheHexenPortsApart) {
     EXPECT_NE(Arguments::mapsKey(chocolate), Arguments::mapsKey(crispy)) << "one merges the add-ons, one files them";
 }
 
+// The game adds a skill, then the add-on replaces Nightmare and adds one with a picture only, and three past the
+// nine the port can start.
+TEST_F(ArgumentsOf, AZdoomPortOffersTheSkillsOfTheFilesInLoadOrder) {
+    const fs::path scratch = tests::Sandbox::scratch("arguments-skills");
+    const fs::path game = launch::filled(scratch / "heretic.wad",
+                                         "IWAD",
+                                         {
+                                                 {.name = "E1M1", .bytes = {}},
+                                                 {.name = "MUS_E1M1", .bytes = {}},
+                                                 {.name = "ZMAPINFO", .bytes = R"(skill extra { Name = "Extra" })"},
+                                         });
+    const fs::path addon =
+            launch::filled(scratch / "addon.wad",
+                           "PWAD",
+                           {{.name = "MAPINFO",
+                             .bytes = R"(skill Nightmare { Name = "Hell" } skill more { PicName = "M_MORE" })"
+                                      " skill a {} skill b {} skill c {}"}});
+
+    Config gzdoom = on("gzdoom");
+    Config chocolate = on("chocolate-heretic");
+
+    for (Config *config : {&gzdoom, &chocolate}) {
+        config->iwads.front().file = game.string();
+        profile(*config).files.push_back({.file = addon.string(), .enabled = true, .gone = false, .group = 0});
+    }
+
+    const Strings heretic = {"Thou needeth a Wet-Nurse",
+                             "Yellowbellies-R-Us",
+                             "Bringest Them Oneth",
+                             "Thou art a Smite-Meister",
+                             "Black Plague Possesses Thee"};
+
+    EXPECT_EQ(Arguments::skills(gzdoom),
+              (Strings{heretic[0], heretic[1], heretic[2], heretic[3], "Hell", "Extra", "more", "a", "b"}));
+    EXPECT_EQ(Arguments::skills(chocolate), heretic);
+    EXPECT_NE(Arguments::mapsKey(on("gzdoom")), Arguments::mapsKey(on("chocolate-doom")));
+
+    profile(gzdoom).files.front().enabled = false;
+
+    EXPECT_EQ(Arguments::skills(gzdoom).back(), "Extra");
+}
+
 // Chocolate Hexen merges the add-ons, which loads them ahead of the -file group. Crispy Hexen hands them over in the
 // first -file group, and the port reads no later one.
 TEST_F(ArgumentsOf, OnlyTheFirstGroupOfEachSwitchLoads) {

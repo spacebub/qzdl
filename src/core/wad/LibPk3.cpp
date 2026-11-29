@@ -323,11 +323,7 @@ std::vector<std::string> LibPk3::mapNames() {
 
     names.insert(names.end(), found.nested.begin(), found.nested.end());
 
-    if (!found.hasInfo) {
-        return names;
-    }
-
-    const std::string text = extract(zip(), found.infoIndex);
+    const std::string text = mapInfo();
 
     for (size_t at = 0; at < text.size();) {
         const size_t end = text.find('\n', at);
@@ -412,6 +408,30 @@ std::vector<std::string> LibPk3::lumpNames() {
 
 bool LibPk3::isGame() {
     return !lump("IWADINFO").empty();
+}
+
+std::string LibPk3::mapInfo() {
+    if (!_info) {
+        _info = listing().hasInfo ? extract(zip(), listing().infoIndex) : std::string();
+    }
+
+    return *_info;
+}
+
+// A pk3 may hold one per language, such as language.enu and language.rus.
+std::string LibPk3::language() {
+    std::string text;
+
+    walk(zip(), [&](const mz_uint index, const Entry &entry) {
+        if (entry.directory.empty() && Text::iequals(entry.stem, "language")) {
+            text += extract(zip(), index);
+            text += '\n';
+        }
+
+        return true;
+    });
+
+    return text;
 }
 
 bool LibPk3::isMapXX() {

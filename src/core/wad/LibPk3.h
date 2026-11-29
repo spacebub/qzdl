@@ -44,6 +44,10 @@ public:
 
     bool isMapXX() override;
 
+    std::string mapInfo() override;
+
+    std::string language() override;
+
     bool readable() override;
 
     LibPk3(const LibPk3 &) = delete;
@@ -73,4 +77,5 @@ private:
     std::filesystem::path _file;
     std::unique_ptr<Zip> _zip;
     std::optional<Listing> _listing;
+    std::optional<std::string> _info;
 };

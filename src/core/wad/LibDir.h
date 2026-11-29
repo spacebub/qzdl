@@ -37,6 +37,8 @@ public:
 
     bool isMapXX() override;
 
+    std::string mapInfo() override;
+
     bool readable() override;
 
     ~LibDir() override = default;

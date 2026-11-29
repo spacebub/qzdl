@@ -102,6 +102,10 @@ add_library(qzdl_core STATIC
         wad/MapFile.h
         wad/Readmes.cpp
         wad/Readmes.h
+        wad/Script.cpp
+        wad/Script.h
+        wad/Skills.cpp
+        wad/Skills.h
         wad/Wad.cpp
         wad/Wad.h)
 

@@ -29,7 +29,7 @@ namespace {
 constexpr Features ZDOOM_FAMILY = COMMON | recognised | iwad | configFile | saveFolder | deh | bex | noAutoload | nosfx
                                   | fullscreen | windowed | exec | map | respawn | loadgame | replays | timedemo
                                   | cheats | nomusic | displayKept | shotdir | alwaysApplyDmflags | turbo | dmflags
-                                  | dmflags2 | compatflags | compatflags2 | colorSet | saveDirSetting;
+                                  | dmflags2 | compatflags | compatflags2 | colorSet | saveDirSetting | mapinfoSkills;
 
 constexpr std::array GZDOOM_CHANGES = std::to_array<Spelling>({
         // The GZDoom line takes pistol start as a cvar, which no demo or netgame refuses.

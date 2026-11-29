@@ -83,7 +83,11 @@ struct Built {
 // loads.
 [[nodiscard]] std::vector<std::string> maps(const Config &config);
 
-// What maps() reads, to tell when its list may change. Opens no file.
+// What the Skill select offers, in the order -skill counts them from 1. A port that reads ZDoom MAPINFO takes the
+// skills the IWAD and the ticked add-ons define, in load order, up to nine.
+[[nodiscard]] std::vector<std::string> skills(const Config &config);
+
+// What maps() and skills() read, to tell when their lists may change. Opens no file.
 [[nodiscard]] std::string mapsKey(const Config &config);
 
 // Why the launch leaves the replay out. None puts it on the line.
