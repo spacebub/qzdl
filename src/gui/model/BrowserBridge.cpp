@@ -228,8 +228,7 @@ void BrowserBridge::search() {
         }
     }
 
-    _worker.run([this,
-                 clock = _clock,
+    _worker.run([clock = _clock,
                  stop = _searching.get_token(),
                  folder = _listed,
                  needle = state.filter,
@@ -242,7 +241,7 @@ void BrowserBridge::search() {
         const bool cut = FileBrowser::search(
                 folder, needle, Filters::isAddon, first, stop, [&](std::vector<FileBrowser::Entry> batch) {
                     matched = true;
-                    clock->post([this, stop, found = std::move(batch)] mutable {
+                    clock->post([stop, found = std::move(batch)] mutable {
                         if (!stop.stop_requested()) {
                             took(std::move(found));
                         }
@@ -287,7 +286,7 @@ void BrowserBridge::took(std::vector<FileBrowser::Entry> found) {
     changed();
 }
 
-bool BrowserBridge::markPicks(const std::initializer_list<std::span<State::BrowserRow>> lists) const {
+bool BrowserBridge::markPicks(const std::initializer_list<std::span<State::BrowserRow>> lists) {
     if (std::ranges::all_of(lists, [](const std::span<State::BrowserRow> rows) { return rows.empty(); })) {
         return false;
     }
@@ -346,7 +345,7 @@ void BrowserBridge::match() {
 
     if (!state.filter.empty()) {
         state.shown.resize(state.found.size());
-        std::iota(state.shown.begin(), state.shown.end(), 0);
+        std::ranges::iota(state.shown, 0);
 
         return;
     }
@@ -408,16 +407,16 @@ void BrowserBridge::setOwnFolder(const std::string &folder) {
 
 void BrowserBridge::applyPicks(const std::vector<std::string> &paths) const {
     const State::BrowserState &state = State::get().browser;
-    std::vector<std::string> picked;
+    std::vector<std::string> rows;
 
     // Only the rows in the file list can leave it, and the marks say which those are.
     for (const State::BrowserRow &row : state.filter.empty() ? state.rows : state.found) {
         if (row.picked) {
-            picked.push_back(row.key());
+            rows.push_back(row.key());
         }
     }
 
-    if (folderInEffect().empty() || !FileBrowser::pick(active().files, picked, paths)) {
+    if (folderInEffect().empty() || !FileBrowser::pick(active().files, rows, paths)) {
         return;
     }
 

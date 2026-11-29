@@ -177,7 +177,11 @@ TEST(Flags, AnOlderReleaseIsOfferedNoOptionOfAWordItDoesNotRead) {
     for (const Port::Known &port : Port::known()) {
         for (const Dialect::VersionRange &range : port.releases) {
             const Dialect::Traits traits = Dialect::of(Engine{
-                    .name = "Port", .file = "/games/port", .port = port.port, .version = std::string(range.first)});
+                    .name = "Port",
+                    .file = "/games/port",
+                    .port = port.port,
+                    .version = std::string(range.first),
+            });
 
             for (const Flags::Option &each : Flags::options()) {
                 EXPECT_TRUE(!Flags::offered(each, traits.line, traits.features)
@@ -254,15 +258,18 @@ TEST(Flags, CompatflagsBit25IsOfferedAsThePortReadsIt) {
 }
 
 TEST(Flags, AnOptionWithoutAGateGoesByTheLineAndTheWord) {
-    const Flags::Option plain{.word = Flags::Word::dmflags,
-                              .mask = 1U,
-                              .lines = Lines::GZDOOM,
-                              .group = Flags::Group::monsters,
-                              .label = "x",
-                              .cvar = {},
-                              .description = "x.",
-                              .choices = {},
-                              .gate = {}};
+    const Flags::Option plain{
+            .word = Flags::Word::dmflags,
+            .mask = 1U,
+            .lines = Lines::GZDOOM,
+            .group = Flags::Group::monsters,
+            .label = "x",
+            .cvar = {},
+            .description = "x.",
+            .choices = {},
+            // NOLINTNEXTLINE(readability-trailing-comma): the check takes the comma after an empty {} for its own.
+            .gate = {},
+    };
 
     EXPECT_TRUE(Flags::offered(plain, PortLine::gzdoom, Dialect::Feature::dmflags));
     EXPECT_TRUE(Flags::offered(plain, PortLine::gzdoom, Dialect::Feature::dmflags | Dialect::Feature::corpseGibs));
@@ -862,13 +869,15 @@ TEST(Flags, ZdoomNamesTheCoopLossCvarsFrom2_6_0) {
 
         return names;
     };
-    const std::vector<std::string_view> named = {"sv_cooploseinventory",
-                                                 "sv_cooplosekeys",
-                                                 "sv_cooploseweapons",
-                                                 "sv_cooplosearmor",
-                                                 "sv_cooplosepowerups",
-                                                 "sv_cooploseammo",
-                                                 "sv_coophalveammo"};
+    const std::vector<std::string_view> named = {
+            "sv_cooploseinventory",
+            "sv_cooplosekeys",
+            "sv_cooploseweapons",
+            "sv_cooplosearmor",
+            "sv_cooplosepowerups",
+            "sv_cooploseammo",
+            "sv_coophalveammo",
+    };
 
     EXPECT_EQ(cvars("2.8.1"), named);
     EXPECT_EQ(cvars("2.6.0"), named);

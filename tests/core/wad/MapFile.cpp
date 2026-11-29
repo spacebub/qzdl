@@ -154,7 +154,8 @@ TEST_F(MapFileTest, MapsOfAWadWithACutOffDirectoryAreUnopened) {
 }
 
 TEST_F(MapFileTest, MapsOfAPk3MinizCannotOpenAreUnopened) {
-    const std::string bytes = Bytes::zip({{.name = "maps/MAP01.wad", .bytes = std::string(400, 'x')}});
+    const std::vector<Bytes::Entry> entries = {{.name = "maps/MAP01.wad", .bytes = std::string(400, 'x')}};
+    const std::string bytes = Bytes::zip(entries);
 
     const std::string half = file("half.pk3", bytes.substr(0, bytes.size() / 2)).string();
     const MapFile::Maps &maps = MapFile::maps(half);

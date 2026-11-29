@@ -16,6 +16,7 @@
  */
 
 #include <algorithm>
+#include <cstddef>
 #include <filesystem>
 #include <span>
 #include <string>
@@ -128,8 +129,10 @@ TEST_F(ArgumentsOf, GroupsChangeNothingInTheLine) {
 
     ASSERT_TRUE(has(plain, "-file")) << testing::PrintToString(plain);
 
-    profile(config).fileGroups = {{.id = 1, .name = "Maps", .collapsed = true},
-                                  {.id = 2, .name = "Mods", .collapsed = false}};
+    profile(config).fileGroups = {
+            {.id = 1, .name = "Maps", .collapsed = true},
+            {.id = 2, .name = "Mods", .collapsed = false},
+    };
     profile(config).files[0].group = 2;
     profile(config).files[1].group = 1;
     profile(config).files[3].group = 1;
@@ -331,9 +334,11 @@ Patched patched() {
     launch::write(folder / "bare.deh", "Thing 1 (Player)\nHit points = 200\n");
     launch::write(folder / "bare.bex", "[STRINGS]\nGOTARMOR = Armor!\n");
 
-    return {.headed = (folder / "headed.deh").string(),
+    return {
+            .headed = (folder / "headed.deh").string(),
             .bare = (folder / "bare.deh").string(),
-            .bareBex = (folder / "bare.bex").string()};
+            .bareBex = (folder / "bare.bex").string(),
+    };
 }
 
 }
@@ -418,7 +423,7 @@ TEST_F(ArgumentsOf, TheHeaderIsReadAsThePortReadsTheFirstLine) {
     // The port skips a NUL, and the cap counts it, so a line padded past the cap matches nothing.
     EXPECT_TRUE(kept("nul.deh", std::string("Patch File for\0 DeHackEd v3.0\n", 30)));
     EXPECT_FALSE(kept("padded.deh", "Patch File for DeHackEd v3.0" + std::string(100, '\0') + "\n"));
-    EXPECT_FALSE(kept("nuls.deh", std::string(1 << 20, '\0')));
+    EXPECT_FALSE(kept("nuls.deh", std::string(std::size_t{1} << 20U, '\0')));
 }
 
 // A patch written again is read again.
@@ -1498,13 +1503,15 @@ TEST_F(ArgumentsOf, NyanDoomIsHandedLimitRemovingFrom1_1_1) {
 TEST_F(ArgumentsOf, DsdaAndNyanDoomAreHandedASaveFolderOnEveryRelease) {
     using Case = std::pair<const char *, const char *>;
 
-    for (const auto &[file, version] : {Case{"dsda-doom", ""},
-                                        Case{"dsda-doom", "0.28.3"},
-                                        Case{"dsda-doom", "0.28.2"},
-                                        Case{"dsda-doom", "0.21.1"},
-                                        Case{"nyan-doom", "1.2.1"},
-                                        Case{"nyan-doom", "1.2.0"},
-                                        Case{"nyan-doom", "1.1.0"}}) {
+    for (const auto &[file, version] : {
+                 Case{"dsda-doom", ""},
+                 Case{"dsda-doom", "0.28.3"},
+                 Case{"dsda-doom", "0.28.2"},
+                 Case{"dsda-doom", "0.21.1"},
+                 Case{"nyan-doom", "1.2.1"},
+                 Case{"nyan-doom", "1.2.0"},
+                 Case{"nyan-doom", "1.1.0"},
+         }) {
         Config config = on(file);
 
         config.general.profileConfigs = true;
@@ -3096,12 +3103,14 @@ TEST_F(ArgumentsOf, DoubleAmmoIsLeftOutWhileTheProfilePlaysItsDemo) {
 }
 
 TEST_F(ArgumentsOf, TheOtherGamesAreHandedNoGameVersionAndNoDeathmatch3) {
-    for (const char *file : {"chocolate-heretic",
-                             "chocolate-hexen",
-                             "chocolate-strife",
-                             "crispy-heretic",
-                             "crispy-hexen",
-                             "crispy-strife"}) {
+    for (const char *file : {
+                 "chocolate-heretic",
+                 "chocolate-hexen",
+                 "chocolate-strife",
+                 "crispy-heretic",
+                 "crispy-hexen",
+                 "crispy-strife",
+         }) {
         Config config = on(file);
 
         profile(config).complevel = Dialect::GAME_VERSIONS + 5;
@@ -3464,13 +3473,15 @@ TEST_F(ArgumentsOf, TheMonstersHintSaysWhereFastIsLeftOut) {
 }
 
 TEST_F(ArgumentsOf, OnlyAPortWithWarpOrMapTakesAMap) {
-    for (const char *file : {"gzdoom",
-                             "chocolate-heretic",
-                             "chocolate-hexen",
-                             "chocolate-strife",
-                             "crispy-heretic",
-                             "crispy-hexen",
-                             "crispy-strife"}) {
+    for (const char *file : {
+                 "gzdoom",
+                 "chocolate-heretic",
+                 "chocolate-hexen",
+                 "chocolate-strife",
+                 "crispy-heretic",
+                 "crispy-hexen",
+                 "crispy-strife",
+         }) {
         EXPECT_TRUE(Arguments::takesMap(Dialect::of(on(file)))) << file;
     }
 
@@ -3618,12 +3629,16 @@ TEST_F(ArgumentsOf, AZdoomPortOffersTheSkillsOfTheFilesInLoadOrder) {
                                                  {.name = "MUS_E1M1", .bytes = {}},
                                                  {.name = "ZMAPINFO", .bytes = R"(skill extra { Name = "Extra" })"},
                                          });
-    const fs::path addon =
-            launch::filled(scratch / "addon.wad",
-                           "PWAD",
-                           {{.name = "MAPINFO",
-                             .bytes = R"(skill Nightmare { Name = "Hell" } skill more { PicName = "M_MORE" })"
-                                      " skill a {} skill b {} skill c {}"}});
+    const fs::path addon = launch::filled(
+            scratch / "addon.wad",
+            "PWAD",
+            {
+                    {
+                            .name = "MAPINFO",
+                            .bytes = R"(skill Nightmare { Name = "Hell" } skill more { PicName = "M_MORE" })"
+                                     " skill a {} skill b {} skill c {}",
+                    },
+            });
 
     Config gzdoom = on("gzdoom");
     Config chocolate = on("chocolate-heretic");
@@ -3633,11 +3648,13 @@ TEST_F(ArgumentsOf, AZdoomPortOffersTheSkillsOfTheFilesInLoadOrder) {
         profile(*config).files.push_back({.file = addon.string(), .enabled = true, .gone = false, .group = 0});
     }
 
-    const Strings heretic = {"Thou needeth a Wet-Nurse",
-                             "Yellowbellies-R-Us",
-                             "Bringest Them Oneth",
-                             "Thou art a Smite-Meister",
-                             "Black Plague Possesses Thee"};
+    const Strings heretic = {
+            "Thou needeth a Wet-Nurse",
+            "Yellowbellies-R-Us",
+            "Bringest Them Oneth",
+            "Thou art a Smite-Meister",
+            "Black Plague Possesses Thee",
+    };
 
     EXPECT_EQ(Arguments::skills(gzdoom),
               (Strings{heretic[0], heretic[1], heretic[2], heretic[3], "Hell", "Extra", "more", "a", "b"}));
@@ -3857,7 +3874,14 @@ TEST_F(ArgumentsOf, EachCrispyReleaseIsHandedOnlyTheSwitchesItReads) {
     using Row = std::pair<const char *, Strings>;
 
     const Strings all = {
-            "-coop_spawns", "-doubleammo", "-pistolstart", "-levelstat", "-noautoload", "-flipweapons", "-fliplevels"};
+            "-coop_spawns",
+            "-doubleammo",
+            "-pistolstart",
+            "-levelstat",
+            "-noautoload",
+            "-flipweapons",
+            "-fliplevels",
+    };
 
     const std::vector<Row> rows = {
             {"", all},

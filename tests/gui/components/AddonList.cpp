@@ -58,8 +58,10 @@ Config sorted(const int files = 5) {
     Profile &profile = made.profiles.front();
 
     made.general.groupAddons = true;
-    profile.fileGroups = {{.id = 1, .name = "Maps", .collapsed = false},
-                          {.id = 2, .name = "Gameplay", .collapsed = false}};
+    profile.fileGroups = {
+            {.id = 1, .name = "Maps", .collapsed = false},
+            {.id = 2, .name = "Gameplay", .collapsed = false},
+    };
 
     for (size_t at = 0; at < profile.files.size(); ++at) {
         profile.files[at].group = at % 3 == 0 ? 2 : at % 3 == 1 ? 1 : 0;

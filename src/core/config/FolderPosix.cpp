@@ -30,7 +30,10 @@ void read(const std::string &folder, const Visit &visit) {
         return;
     }
 
-    for (const dirent *entry = nullptr; (entry = readdir(dir)) != nullptr;) {
+    const int handle = dirfd(dir);
+
+    // NOLINTNEXTLINE(concurrency-mt-unsafe): each thread reads a stream of its own.
+    for (const dirent *entry = nullptr; handle >= 0 && (entry = readdir(dir)) != nullptr;) {
         const std::string_view name = entry->d_name;
         unsigned char type = entry->d_type;
         struct stat about{};
@@ -40,11 +43,11 @@ void read(const std::string &folder, const Visit &visit) {
         }
 
         // Some file systems leave the type out, and a link is followed to see whether it ends at a file.
-        if (type == DT_UNKNOWN && fstatat(dirfd(dir), entry->d_name, &about, AT_SYMLINK_NOFOLLOW) == 0) {
+        if (type == DT_UNKNOWN && fstatat(handle, entry->d_name, &about, AT_SYMLINK_NOFOLLOW) == 0) {
             type = IFTODT(about.st_mode);
         }
 
-        if (type == DT_LNK && fstatat(dirfd(dir), entry->d_name, &about, 0) == 0 && S_ISREG(about.st_mode)) {
+        if (type == DT_LNK && fstatat(handle, entry->d_name, &about, 0) == 0 && S_ISREG(about.st_mode)) {
             type = DT_REG;
         }
 

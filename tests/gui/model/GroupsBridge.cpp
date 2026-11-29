@@ -38,6 +38,7 @@ protected:
     static std::vector<int> ids(const std::vector<Group> &list) {
         std::vector<int> out;
 
+        out.reserve(list.size());
         for (const Group &group : list) {
             out.push_back(group.id);
         }

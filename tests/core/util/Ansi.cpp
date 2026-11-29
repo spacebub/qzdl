@@ -33,8 +33,10 @@ constexpr int LINES = 24;
 constexpr std::size_t LONG = 100;
 
 // ESC 7 and ESC 8. Spelled "\0337", MSVC warns that the digit ends the octal escape.
+// NOLINTBEGIN(bugprone-throwing-static-initialization,cert-err58-cpp): built before any test runs.
 const std::string SAVE = std::string("\033") + '7';
 const std::string RESTORE = std::string("\033") + '8';
+// NOLINTEND(bugprone-throwing-static-initialization,cert-err58-cpp)
 
 std::string strip(const std::string_view text) {
     Ansi filter;

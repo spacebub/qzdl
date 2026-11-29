@@ -182,10 +182,12 @@ TEST(ProfileFromJson, AnEmptyObjectGivesTheDefaultsAndAnId) {
 TEST(ProfileFromJson, NoKeysLeaveMusicAndSoundEffectsOnAndTheFileOptionsOff) {
     const Profile profile = parsed("{}");
 
-    for (const Dialect::Feature each : {Dialect::Feature::levelstat,
-                                        Dialect::Feature::noAutoload,
-                                        Dialect::Feature::nomusic,
-                                        Dialect::Feature::nosfx}) {
+    for (const Dialect::Feature each : {
+                 Dialect::Feature::levelstat,
+                 Dialect::Feature::noAutoload,
+                 Dialect::Feature::nomusic,
+                 Dialect::Feature::nosfx,
+         }) {
         EXPECT_FALSE(profile.optionOn(each)) << Options::ALL[Options::indexOf(each)].label;
         EXPECT_FALSE(Profile().optionOn(each)) << Options::ALL[Options::indexOf(each)].label;
     }

@@ -253,14 +253,16 @@ TEST(DialectOf, SkulltagReadsDmflags3AndNoZandronumWords) {
 
     EXPECT_EQ(traits.line, PortLine::skulltag);
 
-    for (const Feature word : {Feature::dmflags,
-                               Feature::dmflags2,
-                               Feature::dmflags3,
-                               Feature::compatflags,
-                               Feature::compatflags2,
-                               Feature::lmsWeapons,
-                               Feature::lmsSpectators,
-                               Feature::signedWords}) {
+    for (const Feature word : {
+                 Feature::dmflags,
+                 Feature::dmflags2,
+                 Feature::dmflags3,
+                 Feature::compatflags,
+                 Feature::compatflags2,
+                 Feature::lmsWeapons,
+                 Feature::lmsSpectators,
+                 Feature::signedWords,
+         }) {
         EXPECT_TRUE(traits.has(word)) << static_cast<int>(word);
     }
 
@@ -473,15 +475,17 @@ TEST(DialectOfConfig, TheProfileGivenIsTheOneAnsweredFor) {
 }
 
 TEST(DialectComplevels, EveryTableLeavesTheChoiceToThePort) {
-    for (const Complevels which : {Complevels::woof,
-                                   Complevels::woofToMbf21,
-                                   Complevels::prboom,
-                                   Complevels::dsda,
-                                   Complevels::helion,
-                                   Complevels::gameVersion19,
-                                   Complevels::gameVersion1666,
-                                   Complevels::gameVersion12,
-                                   Complevels::gameVersion}) {
+    for (const Complevels which : {
+                 Complevels::woof,
+                 Complevels::woofToMbf21,
+                 Complevels::prboom,
+                 Complevels::dsda,
+                 Complevels::helion,
+                 Complevels::gameVersion19,
+                 Complevels::gameVersion1666,
+                 Complevels::gameVersion12,
+                 Complevels::gameVersion,
+         }) {
         EXPECT_TRUE(holds(Dialect::complevels(which), -1));
     }
 }
@@ -540,15 +544,17 @@ TEST(DialectLevels, ANumberThatIsNoLevelHasNoName) {
 }
 
 TEST(DialectLevels, EveryLevelAPortOffersHasAName) {
-    for (const Complevels which : {Complevels::woof,
-                                   Complevels::woofToMbf21,
-                                   Complevels::prboom,
-                                   Complevels::dsda,
-                                   Complevels::helion,
-                                   Complevels::gameVersion19,
-                                   Complevels::gameVersion1666,
-                                   Complevels::gameVersion12,
-                                   Complevels::gameVersion}) {
+    for (const Complevels which : {
+                 Complevels::woof,
+                 Complevels::woofToMbf21,
+                 Complevels::prboom,
+                 Complevels::dsda,
+                 Complevels::helion,
+                 Complevels::gameVersion19,
+                 Complevels::gameVersion1666,
+                 Complevels::gameVersion12,
+                 Complevels::gameVersion,
+         }) {
         for (const int level : Dialect::complevels(which)) {
             EXPECT_FALSE(Dialect::levelName(level).empty()) << level;
         }
@@ -1415,38 +1421,44 @@ std::string_view rowFor(const char *file, const std::string_view version) {
     return found == nullptr ? std::string_view() : found->first;
 }
 
-constexpr std::array<const char *, 16> VERSIONED = {"gzdoom",
-                                                    "uzdoom",
-                                                    "vkdoom",
-                                                    "skulltag",
-                                                    "dsda-doom",
-                                                    "nyan-doom",
-                                                    "woof",
-                                                    "nugget-doom",
-                                                    "cherry-doom",
-                                                    "helion",
-                                                    "chocolate-doom",
-                                                    "crispy-doom",
-                                                    "prboom-plus",
-                                                    "glboom-plus",
-                                                    "zdoom",
-                                                    "zandronum"};
+constexpr std::array<const char *, 16> VERSIONED = {
+        "gzdoom",
+        "uzdoom",
+        "vkdoom",
+        "skulltag",
+        "dsda-doom",
+        "nyan-doom",
+        "woof",
+        "nugget-doom",
+        "cherry-doom",
+        "helion",
+        "chocolate-doom",
+        "crispy-doom",
+        "prboom-plus",
+        "glboom-plus",
+        "zdoom",
+        "zandronum",
+};
 
 constexpr std::array FOUR_PARTS = std::to_array<Dialect::VersionRange>({
-        {.first = "1.1.0.0",
-         .label = "",
-         .lacks = {},
-         .gains = {},
-         .changes = {},
-         .line = PortLine::none,
-         .special = nullptr},
-        {.first = "0.9.5.2",
-         .label = "",
-         .lacks = {},
-         .gains = {},
-         .changes = {},
-         .line = PortLine::none,
-         .special = nullptr},
+        {
+                .first = "1.1.0.0",
+                .label = "",
+                .lacks = {},
+                .gains = {},
+                .changes = {},
+                .line = PortLine::none,
+                .special = nullptr,
+        },
+        {
+                .first = "0.9.5.2",
+                .label = "",
+                .lacks = {},
+                .gains = {},
+                .changes = {},
+                .line = PortLine::none,
+                .special = nullptr,
+        },
 });
 
 }
@@ -1533,9 +1545,9 @@ TEST(DialectVersionMap, ALetterCountsAsOneMorePart) {
 
 TEST(DialectVersionMap, AFourPartReleaseComparesPartByPart) {
     EXPECT_EQ(Dialect::leadingRelease("1.1.0.0"), "1.1.0.0");
-    EXPECT_EQ(Dialect::rangeOf(FOUR_PARTS, "1.1.0.0"), &FOUR_PARTS[0]);
-    EXPECT_EQ(Dialect::rangeOf(FOUR_PARTS, "1.1.0.1"), &FOUR_PARTS[0]);
-    EXPECT_EQ(Dialect::rangeOf(FOUR_PARTS, "1.1"), &FOUR_PARTS[0]);
+    EXPECT_EQ(Dialect::rangeOf(FOUR_PARTS, "1.1.0.0"), FOUR_PARTS.data());
+    EXPECT_EQ(Dialect::rangeOf(FOUR_PARTS, "1.1.0.1"), FOUR_PARTS.data());
+    EXPECT_EQ(Dialect::rangeOf(FOUR_PARTS, "1.1"), FOUR_PARTS.data());
     EXPECT_EQ(Dialect::rangeOf(FOUR_PARTS, "1.0.9.9"), &FOUR_PARTS[1]);
     EXPECT_EQ(Dialect::rangeOf(FOUR_PARTS, "0.9.5.10"), &FOUR_PARTS[1]);
     EXPECT_EQ(Dialect::rangeOf(FOUR_PARTS, "0.9.5.1"), &FOUR_PARTS[1]);
@@ -1572,12 +1584,14 @@ namespace {
 
 int reads = 0;
 
+// NOLINTNEXTLINE(modernize-use-string-view): a VersionReader returns std::string.
 std::string fileVersion(const std::filesystem::path & /*file*/) {
     ++reads;
 
     return "g4.10.0-24-gfe3c1d0";
 }
 
+// NOLINTNEXTLINE(modernize-use-string-view): a VersionReader returns std::string.
 std::string noVersion(const std::filesystem::path & /*file*/) {
     ++reads;
 
@@ -1606,6 +1620,7 @@ TEST(DialectSuggestion, TextWithoutAReleaseSuggestsNothing) {
 
 namespace {
 
+// NOLINTNEXTLINE(modernize-use-string-view): a VersionReader returns std::string.
 std::string fixedNumbers(const std::filesystem::path & /*file*/) {
     return "4, 14, 2, 0";
 }
@@ -1843,22 +1858,24 @@ TEST(DialectFeatures, EveryDialectAgreesWithTheValuesItDerivesFrom) {
         all.push_back(Dialect::of(launch::single(std::string("/games/") + file, true)));
     }
 
-    for (const char *file : {"gzdoom",
-                             "uzdoom",
-                             "dsda-doom",
-                             "nyan-doom",
-                             "woof",
-                             "nugget-doom",
-                             "cherry-doom",
-                             "helion",
-                             "chocolate-doom",
-                             "crispy-doom",
-                             "chocolate-heretic",
-                             "chocolate-hexen",
-                             "chocolate-strife",
-                             "crispy-heretic",
-                             "crispy-hexen",
-                             "crispy-strife"}) {
+    for (const char *file : {
+                 "gzdoom",
+                 "uzdoom",
+                 "dsda-doom",
+                 "nyan-doom",
+                 "woof",
+                 "nugget-doom",
+                 "cherry-doom",
+                 "helion",
+                 "chocolate-doom",
+                 "crispy-doom",
+                 "chocolate-heretic",
+                 "chocolate-hexen",
+                 "chocolate-strife",
+                 "crispy-heretic",
+                 "crispy-hexen",
+                 "crispy-strife",
+         }) {
         for (const Dialect::VersionRange &each : Dialect::versions(release("", file))) {
             all.push_back(Dialect::of(release(std::string(each.first), file)));
         }
@@ -2930,28 +2947,36 @@ struct OtherGame {
 };
 
 constexpr std::array OTHER_GAMES = std::to_array<OtherGame>({
-        {"chocolate-heretic",
-         Port::Port::chocolateHeretic,
-         "Chocolate Heretic",
-         "chocolate-doom",
-         HERETIC_READS | Feature::strictPatchHeader},
+        {
+                "chocolate-heretic",
+                Port::Port::chocolateHeretic,
+                "Chocolate Heretic",
+                "chocolate-doom",
+                HERETIC_READS | Feature::strictPatchHeader,
+        },
         {"chocolate-hexen", Port::Port::chocolateHexen, "Chocolate Hexen", "chocolate-doom", HEXEN_READS},
-        {"chocolate-strife",
-         Port::Port::chocolateStrife,
-         "Chocolate Strife",
-         "chocolate-doom",
-         STRIFE_READS | Feature::strictPatchHeader},
-        {"crispy-heretic",
-         Port::Port::crispyHeretic,
-         "Crispy Heretic",
-         "crispy-doom",
-         HERETIC_READS | Feature::fast | Feature::pistolStart | Feature::levelstat | Feature::coopSpawns},
+        {
+                "chocolate-strife",
+                Port::Port::chocolateStrife,
+                "Chocolate Strife",
+                "chocolate-doom",
+                STRIFE_READS | Feature::strictPatchHeader,
+        },
+        {
+                "crispy-heretic",
+                Port::Port::crispyHeretic,
+                "Crispy Heretic",
+                "crispy-doom",
+                HERETIC_READS | Feature::fast | Feature::pistolStart | Feature::levelstat | Feature::coopSpawns,
+        },
         {"crispy-hexen", Port::Port::crispyHexen, "Crispy Hexen", "crispy-doom", HEXEN_READS | Feature::fast},
-        {"crispy-strife",
-         Port::Port::crispyStrife,
-         "Crispy Strife",
-         "crispy-doom",
-         STRIFE_READS | Feature::doubleAmmo | Feature::flipWeapons},
+        {
+                "crispy-strife",
+                Port::Port::crispyStrife,
+                "Crispy Strife",
+                "crispy-doom",
+                STRIFE_READS | Feature::doubleAmmo | Feature::flipWeapons,
+        },
 });
 
 }
@@ -3025,7 +3050,7 @@ TEST(DialectOtherGames, CrispyHereticAndHexenStopOnFastInADemoOrANetgame) {
             "Left out while a demo is recorded or played and in a netgame, since the port stops on it there.";
 
     for (const char *file : {"crispy-heretic", "crispy-hexen"}) {
-        const Dialect::Arg &fast = Dialect::arg(named(file), Feature::fast);
+        const Dialect::Arg fast = Dialect::arg(named(file), Feature::fast);
 
         EXPECT_EQ(fast.name, "-fast") << file;
         EXPECT_EQ(fast.refused, Dialect::RECORDING | Dialect::PLAYBACK | Dialect::NETGAME) << file;
@@ -3093,40 +3118,62 @@ struct OtherRanges {
 
 TEST(DialectOtherGames, EachGameListsTheReleaseRangesWhereItBreaks) {
     const std::vector<OtherRanges> all = {
-            {"chocolate-heretic",
-             {"3.1.0", "3.0.0", "2.3.0", "2.0.0"},
-             {"3.1.0 and later", "3.0.0 to 3.0.1", "2.3.0", "2.0.0 to 2.2.1"}},
-            {"chocolate-hexen",
-             {"3.1.0", "3.0.0", "2.3.0", "2.0.0"},
-             {"3.1.0 and later", "3.0.0 to 3.0.1", "2.3.0", "2.0.0 to 2.2.1"}},
+            {
+                    "chocolate-heretic",
+                    {"3.1.0", "3.0.0", "2.3.0", "2.0.0"},
+                    {"3.1.0 and later", "3.0.0 to 3.0.1", "2.3.0", "2.0.0 to 2.2.1"},
+            },
+            {
+                    "chocolate-hexen",
+                    {"3.1.0", "3.0.0", "2.3.0", "2.0.0"},
+                    {"3.1.0 and later", "3.0.0 to 3.0.1", "2.3.0", "2.0.0 to 2.2.1"},
+            },
             {"chocolate-strife", {"3.1.0", "3.0.0", "2.0.0"}, {"3.1.0 and later", "3.0.0 to 3.0.1", "2.0.0 to 2.3.0"}},
-            {"crispy-heretic",
-             {"7.0", "5.11", "5.10.0", "5.9.2", "5.9.0", "5.4", "5.0", "4.2", "3.0", "1.5", "1.0"},
-             {"7.0 and later",
-              "5.11 to 6.0",
-              "5.10.0 to 5.10.3",
-              "5.9.2",
-              "5.9.0 to 5.9.1",
-              "5.4 to 5.8.0",
-              "5.0 to 5.3",
-              "4.2 to 4.3",
-              "3.0 to 3.3",
-              "1.5 to 2.3",
-              "1.0 to 1.4"}},
-            {"crispy-hexen",
-             {"7.2", "5.11", "5.4", "5.0", "4.2", "1.5", "1.0"},
-             {"7.2 and later", "5.11 to 7.1", "5.4 to 5.10.3", "5.0 to 5.3", "4.2 to 4.3", "1.5 to 3.3", "1.0 to 1.4"}},
-            {"crispy-strife",
-             {"7.2", "7.0", "5.11", "5.4", "5.0", "4.2", "3.0", "1.5", "1.0"},
-             {"7.2 and later",
-              "7.0 to 7.1",
-              "5.11 to 6.0",
-              "5.4 to 5.10.3",
-              "5.0 to 5.3",
-              "4.2 to 4.3",
-              "3.0 to 3.3",
-              "1.5 to 2.3",
-              "1.0 to 1.4"}},
+            {
+                    "crispy-heretic",
+                    {"7.0", "5.11", "5.10.0", "5.9.2", "5.9.0", "5.4", "5.0", "4.2", "3.0", "1.5", "1.0"},
+                    {
+                            "7.0 and later",
+                            "5.11 to 6.0",
+                            "5.10.0 to 5.10.3",
+                            "5.9.2",
+                            "5.9.0 to 5.9.1",
+                            "5.4 to 5.8.0",
+                            "5.0 to 5.3",
+                            "4.2 to 4.3",
+                            "3.0 to 3.3",
+                            "1.5 to 2.3",
+                            "1.0 to 1.4",
+                    },
+            },
+            {
+                    "crispy-hexen",
+                    {"7.2", "5.11", "5.4", "5.0", "4.2", "1.5", "1.0"},
+                    {
+                            "7.2 and later",
+                            "5.11 to 7.1",
+                            "5.4 to 5.10.3",
+                            "5.0 to 5.3",
+                            "4.2 to 4.3",
+                            "1.5 to 3.3",
+                            "1.0 to 1.4",
+                    },
+            },
+            {
+                    "crispy-strife",
+                    {"7.2", "7.0", "5.11", "5.4", "5.0", "4.2", "3.0", "1.5", "1.0"},
+                    {
+                            "7.2 and later",
+                            "7.0 to 7.1",
+                            "5.11 to 6.0",
+                            "5.4 to 5.10.3",
+                            "5.0 to 5.3",
+                            "4.2 to 4.3",
+                            "3.0 to 3.3",
+                            "1.5 to 2.3",
+                            "1.0 to 1.4",
+                    },
+            },
     };
 
     for (const OtherRanges &each : all) {
@@ -3495,7 +3542,19 @@ TEST(DialectComplevels, EachGameVersionListHoldsTheListBeforeItAndItsOwn) {
     };
 
     const std::vector<std::string> newest = {
-            "", "1.2", "1.5", "1.666", "1.7", "1.8", "1.9", "ultimate", "final", "final2", "hacx", "chex"};
+            "",
+            "1.2",
+            "1.5",
+            "1.666",
+            "1.7",
+            "1.8",
+            "1.9",
+            "ultimate",
+            "final",
+            "final2",
+            "hacx",
+            "chex",
+    };
 
     EXPECT_EQ(words(Complevels::gameVersion), newest);
     EXPECT_EQ(words(Complevels::gameVersion12),
@@ -3596,8 +3655,8 @@ std::vector<std::string_view> orderedKeys() {
 
 TEST(DialectVersions, LaterIsAStrictWeakOrderOverEveryRowKey) {
     const std::vector<std::string_view> keys = orderedKeys();
-    const auto same = [](const std::string_view one, const std::string_view other) {
-        return !Dialect::later(one, other) && !Dialect::later(other, one);
+    const auto same = [](const std::string_view first, const std::string_view second) {
+        return !Dialect::later(first, second) && !Dialect::later(second, first);
     };
 
     for (const std::string_view one : keys) {
@@ -3794,7 +3853,7 @@ TEST(DialectOf, ThePrboomLineLoadsSlotsUpTo255) {
 
 TEST(DialectOf, ThePrboomLineTakesDogsFromTheMbfComplevel) {
     for (const char *file : {"prboom-plus", "glboom-plus", "prboom", "glboom", "prboomx", "rude"}) {
-        const Dialect::Arg &dogs = Dialect::arg(named(file), Feature::dogs);
+        const Dialect::Arg dogs = Dialect::arg(named(file), Feature::dogs);
 
         EXPECT_FALSE(Dialect::worksAt(dogs, Dialect::MBF - 1)) << file;
         EXPECT_TRUE(Dialect::worksAt(dogs, Dialect::MBF)) << file;
@@ -3805,7 +3864,7 @@ TEST(DialectOf, ThePrboomLineTakesDogsFromTheMbfComplevel) {
 
 TEST(DialectOf, ThePrboomLineTakesLongticsUpToTheBoomComplevel) {
     for (const char *file : {"prboom-plus", "glboom-plus", "prboom", "glboom", "prboomx", "rude"}) {
-        const Dialect::Arg &longtics = Dialect::arg(named(file), Feature::longtics);
+        const Dialect::Arg longtics = Dialect::arg(named(file), Feature::longtics);
 
         EXPECT_EQ(longtics.name, "-longtics") << file;
         EXPECT_TRUE(Dialect::worksAt(longtics, 0)) << file;

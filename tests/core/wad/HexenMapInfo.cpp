@@ -60,6 +60,7 @@ using Warps = std::vector<std::pair<std::string, int>>;
 Warps warps(const std::vector<fs::path> &files) {
     std::vector<std::string> names;
 
+    names.reserve(files.size());
     for (const fs::path &file : files) {
         names.push_back(file.string());
     }

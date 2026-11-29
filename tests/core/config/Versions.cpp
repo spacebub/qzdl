@@ -20,6 +20,7 @@
 #include <cstddef>
 #include <cstdlib>
 #include <filesystem>
+#include <format>
 #include <initializer_list>
 #include <limits>
 #include <regex>
@@ -50,7 +51,17 @@ namespace Json = ttk::Json;
 
 // The v9 sample came from a 4.6.0 build before the release, which still said 4.5.0.
 constexpr std::array<std::string_view, 10> RELEASES{
-        "4.0.0", "4.1.0", "4.2.0", "4.3.0", "4.4.0", "4.4.2", "4.4.7", "4.5.0", "4.5.0", "4.6.1"};
+        "4.0.0",
+        "4.1.0",
+        "4.2.0",
+        "4.3.0",
+        "4.4.0",
+        "4.4.2",
+        "4.4.7",
+        "4.5.0",
+        "4.5.0",
+        "4.6.1",
+};
 
 static_assert(RELEASES.size() + 1 == Versions::CURRENT, "the release of every sample before the current one");
 
@@ -115,7 +126,7 @@ constexpr int FIRST_WITHOUT_DEFAULTS = 9;
     }
 
     for (const std::string &key : keys) {
-        if (text.find('"' + key + "\":") == std::string::npos) {
+        if (!text.contains('"' + key + "\":")) {
             out.push_back(key);
         }
     }
@@ -152,7 +163,7 @@ void pointersOf(yyjson_val *val, const std::string &at, const bool indexed, std:
 }
 
 // The text of a file with the member at `pointer` taken out.
-[[nodiscard]] std::string without(yyjson_val *root, const std::string &pointer) {
+[[nodiscard]] std::string without(const yyjson_val *root, const std::string &pointer) {
     yyjson_mut_doc *copy = yyjson_mut_doc_new(nullptr);
 
     yyjson_mut_doc_set_root(copy, yyjson_val_mut_copy(copy, root));
@@ -179,7 +190,7 @@ void pointersOf(yyjson_val *val, const std::string &at, const bool indexed, std:
 }
 
 [[nodiscard]] std::string withoutApp(std::string text) {
-    const std::string key = "\"appVersion\": \"";
+    const std::string key = R"("appVersion": ")";
     const std::size_t at = text.find(key);
 
     if (at != std::string::npos) {
@@ -791,7 +802,7 @@ TEST_F(VersionsUpgrade, AMissingKeyReadsAsTheDefaultOfTheVersionThatLeftItOut) {
 
         for (const std::string &pointer : pointers) {
             if (yyjson_ptr_get(kept.root(), pointer.c_str()) == nullptr) {
-                SCOPED_TRACE(spelled + " without " + pointer);
+                SCOPED_TRACE(std::format("{} without {}", spelled, pointer));
                 same::config(loaded(without(full.root(), pointer)), want);
             }
         }
@@ -912,7 +923,7 @@ TEST_F(VersionsUpgrade, AFileOfAVersionNotKnownYetKeepsWhatTheCurrentFormatHolds
     const int next = Versions::CURRENT + 1;
 
     ASSERT_NE(text.find(stamp), std::string::npos);
-    text.replace(text.find(stamp), stamp.size(), "\"version\": " + std::to_string(next) + ",\"unknown\":{\"x\":[1]},");
+    text.replace(text.find(stamp), stamp.size(), "\"version\": " + std::to_string(next) + R"(,"unknown":{"x":[1]},)");
 
     Versions::Stamp said;
     const Config got = loaded(text, &said);

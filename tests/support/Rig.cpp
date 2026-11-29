@@ -90,10 +90,12 @@ Rig::Rig(Canvas &canvas)
                              const Engine &engine,
                              const bool adding,
                              std::function<void(const Engine &)> accepted) {
-                          engineEdits.push_back({.title = title,
-                                                 .engine = engine,
-                                                 .adding = adding,
-                                                 .accepted = std::move(accepted)});
+                          engineEdits.push_back({
+                                  .title = title,
+                                  .engine = engine,
+                                  .adding = adding,
+                                  .accepted = std::move(accepted),
+                          });
                       },
               .editEnvironment =
                       [this](const std::vector<EnvVariable> &variables,

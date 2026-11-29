@@ -406,7 +406,7 @@ TEST(Netgame, AHostIsOpenedForNoMoreThanThePortTakes) {
     EXPECT_EQ(argumentsOf("skulltag", hosting(GameType::Coop, 40)), (Strings{"-host", "32"}));
     EXPECT_EQ(argumentsOf("gzdoom", hosting(GameType::Coop, 3)), (Strings{"-host", "3"}));
 
-    MultiplayerSettings joiner = joining("10.0.0.9");
+    const MultiplayerSettings joiner = joining("10.0.0.9");
 
     EXPECT_EQ(Netgame::players(joiner, Dialect::of(std::filesystem::path("gzdoom"))), 0);
 }

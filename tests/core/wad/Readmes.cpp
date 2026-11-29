@@ -33,6 +33,7 @@ namespace Bytes = tests::Bytes;
 std::vector<std::string> names(const std::vector<Readmes::File> &texts) {
     std::vector<std::string> out;
 
+    out.reserve(texts.size());
     for (const Readmes::File &text : texts) {
         out.push_back(text.name);
     }

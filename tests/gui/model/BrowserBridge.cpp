@@ -71,6 +71,7 @@ protected:
     static std::vector<std::string> names(const std::vector<State::BrowserRow> &rows = state().rows) {
         std::vector<std::string> out;
 
+        out.reserve(rows.size());
         for (const State::BrowserRow &row : rows) {
             out.push_back(std::string(row.name()) + (row.folder ? "/" : "")
                           + std::string(static_cast<size_t>(row.picks + (row.picked ? 1 : 0)), '*'));

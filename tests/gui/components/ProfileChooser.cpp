@@ -92,9 +92,11 @@ protected:
         Config made = tests::Fixtures::config(6, 2);
 
         made.general.groupLibrary = on;
-        made.profileGroups = {{.id = 1, .name = "Megawads", .collapsed = false},
-                              {.id = 4, .name = "Empty", .collapsed = false},
-                              {.id = 2, .name = "Speedruns", .collapsed = true}};
+        made.profileGroups = {
+                {.id = 1, .name = "Megawads", .collapsed = false},
+                {.id = 4, .name = "Empty", .collapsed = false},
+                {.id = 2, .name = "Speedruns", .collapsed = true},
+        };
         made.profiles[4].slot = {.group = 1, .place = 0};
         made.profiles[1].slot = {.group = 1, .place = 1};
         made.profiles[5].slot = {.group = 2, .place = 0};
@@ -443,12 +445,14 @@ TEST_F(ProfileChooserTest, ACaptionTakesNoHover) {
 }
 
 TEST_F(ProfileChooserTest, EveryRowOfAGroupedListOpensTheProfileItShows) {
-    const std::vector<std::pair<double, std::string>> rows = {{CAPTION, "profile-4"},
-                                                              {CAPTION + ROW, "profile-1"},
-                                                              {(2 * CAPTION) + (2 * ROW), "profile-5"},
-                                                              {(2 * CAPTION) + (3 * ROW), "profile-0"},
-                                                              {(3 * CAPTION) + (4 * ROW), "profile-2"},
-                                                              {(3 * CAPTION) + (5 * ROW), "profile-3"}};
+    const std::vector<std::pair<double, std::string>> rows = {
+            {CAPTION, "profile-4"},
+            {CAPTION + ROW, "profile-1"},
+            {(2 * CAPTION) + (2 * ROW), "profile-5"},
+            {(2 * CAPTION) + (3 * ROW), "profile-0"},
+            {(3 * CAPTION) + (4 * ROW), "profile-2"},
+            {(3 * CAPTION) + (5 * ROW), "profile-3"},
+    };
 
     make(grouped());
 

@@ -36,9 +36,14 @@ std::vector<Card> cards(const std::string &spelled) {
     std::vector<Card> out;
 
     for (std::size_t at = 0; at + 2 < spelled.size(); at += 3) {
-        out.push_back({.name = spelled[at],
-                       .slot = {.group = static_cast<std::uint16_t>(spelled[at + 1] - '0'),
-                                .place = static_cast<std::uint16_t>(spelled[at + 2] - '0')}});
+        out.push_back({
+                .name = spelled[at],
+                .slot =
+                        {
+                                .group = static_cast<std::uint16_t>(spelled[at + 1] - '0'),
+                                .place = static_cast<std::uint16_t>(spelled[at + 2] - '0'),
+                        },
+        });
     }
 
     return out;
@@ -157,8 +162,10 @@ TEST(Groups, ADropIntoUngroupedMovesItInTheOrder) {
 }
 
 TEST(Groups, ArrangingGivesTheGroupsInOrderThenTheUngrouped) {
-    const std::vector<Group> groups = {{.id = 2, .name = "Mods", .collapsed = false},
-                                       {.id = 1, .name = "Maps", .collapsed = true}};
+    const std::vector<Group> groups = {
+            {.id = 2, .name = "Mods", .collapsed = false},
+            {.id = 1, .name = "Maps", .collapsed = true},
+    };
     Groups::Layout layout;
 
     Groups::arrange(cards("a10b00c20d10e20"), groups, true, layout);

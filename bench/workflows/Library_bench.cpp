@@ -60,13 +60,13 @@ constexpr double CARD_X = 300.0;
 constexpr double CARD_Y = 260.0;
 
 template <typename Kind>
-void gather(ttk::Widget *from, std::vector<Kind *> &out) {
-    if (auto *hit = dynamic_cast<Kind *>(from); hit != nullptr) {
+void gather(ttk::Widget &from, std::vector<Kind *> &out) {
+    if (auto *hit = dynamic_cast<Kind *>(&from); hit != nullptr) {
         out.push_back(hit);
     }
 
-    for (const ttk::Widget::Ptr &child : from->children()) {
-        gather(child.get(), out);
+    for (const ttk::Widget::Ptr &child : from.children()) {
+        gather(*child, out);
     }
 }
 
@@ -74,10 +74,10 @@ void gather(ttk::Widget *from, std::vector<Kind *> &out) {
 BLPoint firstCard(bench::Rig &rig) {
     std::vector<components::LibraryCard *> cards;
 
-    gather(&rig.library(), cards);
+    gather(rig.library(), cards);
     std::erase_if(cards, [](const components::LibraryCard *card) { return !card->visible(); });
 
-    const auto top = std::ranges::min(
+    const auto *const top = std::ranges::min(
             cards, {}, [](const components::LibraryCard *card) { return std::pair(card->box().y, card->box().x); });
 
     return BLPoint{CARD_X, top->box().y + (CARD_Y - 156.0)};

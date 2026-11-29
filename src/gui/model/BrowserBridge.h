@@ -74,10 +74,10 @@ private:
     void arrive(const std::string &folder, std::vector<FileBrowser::Entry> found);
 
     void search();
-    void took(std::vector<FileBrowser::Entry> found);
+    static void took(std::vector<FileBrowser::Entry> found);
 
     // Marks the picks on the rows in `lists`. True when a mark moved.
-    bool markPicks(std::initializer_list<std::span<State::BrowserRow>> lists) const;
+    static bool markPicks(std::initializer_list<std::span<State::BrowserRow>> lists);
     static void match();
 
     ttk::Clock *_clock;

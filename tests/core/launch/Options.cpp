@@ -95,16 +95,20 @@ constexpr std::array EXPECTED_OPTIONS = std::to_array<std::pair<const char *, Di
         {"mystery-engine", GZDOOM_OPTIONS},
         {"dsda-doom", DSDA_OPTIONS},
         {"nyan-doom", DSDA_OPTIONS | Feature::limitRemoving},
-        {"prboom-plus",
-         Feature::pistolStart | Feature::coopSpawns | Feature::noCheats | Feature::stroller | Feature::turbo
-                 | Feature::dogs},
+        {
+                "prboom-plus",
+                Feature::pistolStart | Feature::coopSpawns | Feature::noCheats | Feature::stroller | Feature::turbo
+                        | Feature::dogs,
+        },
         {"woof", WOOF_OPTIONS},
         {"nugget-doom", WOOF_OPTIONS},
         {"cherry-doom", WOOF_OPTIONS},
         {"chocolate-doom", Feature::noCheats | Feature::turbo},
-        {"crispy-doom",
-         Feature::pistolStart | Feature::noCheats | Feature::turbo | Feature::coopSpawns | Feature::doubleAmmo
-                 | Feature::flipLevels | Feature::flipWeapons},
+        {
+                "crispy-doom",
+                Feature::pistolStart | Feature::noCheats | Feature::turbo | Feature::coopSpawns | Feature::doubleAmmo
+                        | Feature::flipLevels | Feature::flipWeapons,
+        },
         {"crispy-heretic", Feature::pistolStart | Feature::coopSpawns},
         {"crispy-hexen", {}},
         {"crispy-strife", Feature::noCheats | Feature::turbo | Feature::doubleAmmo | Feature::flipWeapons},
@@ -234,6 +238,7 @@ TEST(Options, AChangeTwiceOrToTheBaselineIsNotSound) {
             {Feature::turbo, {"-turbo", "Two.", {}, Dialect::Range{.least = 10, .most = 300}}},
     });
     const std::array same = std::to_array<Dialect::Spelling>({
+            // NOLINTNEXTLINE(readability-trailing-comma): the check takes the comma after an empty {} for its own.
             {Feature::turbo, Dialect::arg(Dialect::Traits{}, Feature::turbo)},
     });
 

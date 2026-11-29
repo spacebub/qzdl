@@ -131,7 +131,11 @@ TEST(FileBrowserPick, KeptPicksStayWhereTheyAre) {
 
 TEST(FileBrowserPick, RowsThatAreNotPickedGo) {
     const std::vector<FileEntry> files = {
-            at("/maps/a.wad", 1), at("/mods/m.pk3", 0), at("/maps/deep/c.wad", 0), at("/maps2/z.wad", 0)};
+            at("/maps/a.wad", 1),
+            at("/mods/m.pk3", 0),
+            at("/maps/deep/c.wad", 0),
+            at("/maps2/z.wad", 0),
+    };
     const std::vector<std::string> rows = {"/maps/a.wad", "/maps/deep/c.wad"};
 
     EXPECT_EQ(picked(files, rows, {"/maps/a.wad"}), "a.wad:1 m.pk3:0 z.wad:0");
@@ -236,7 +240,7 @@ TEST(FileBrowserSearch, AStopEndsTheWalkBeforeItGoesDeeper) {
     touch(folder / "a.wad");
     touch(folder / "sub" / "b.wad");
 
-    FileBrowser::search(folder, ".wad", wad, {}, stop.get_token(), [&](std::vector<FileBrowser::Entry> found) {
+    FileBrowser::search(folder, ".wad", wad, {}, stop.get_token(), [&](const std::vector<FileBrowser::Entry> &found) {
         ++posts;
         EXPECT_EQ(found.size(), 1U);
         stop.request_stop();

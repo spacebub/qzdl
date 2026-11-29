@@ -169,7 +169,7 @@ std::vector<Entry> list(const fs::path &folder, const Wanted &wanted, const std:
 
     std::vector<std::size_t> order(found.size());
 
-    std::iota(order.begin(), order.end(), 0);
+    std::ranges::iota(order, 0);
     std::ranges::sort(order, [&](const std::size_t one, const std::size_t other) {
         return found[one].folder != found[other].folder ? found[one].folder
                                                         : ttk::Text::natural_less(sorts[one], sorts[other]);

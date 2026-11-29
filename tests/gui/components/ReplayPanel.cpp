@@ -155,8 +155,8 @@ protected:
     // The note under the name field.
     std::string nameNote() {
         for (const ttk::Label *each : parts::all<ttk::Label>(&name())) {
-            if (each->text().find("goes on the end") != std::string::npos) {
-                return std::string(each->text());
+            if (each->text().contains("goes on the end")) {
+                return {each->text()};
             }
         }
 

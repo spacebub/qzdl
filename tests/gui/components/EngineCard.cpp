@@ -138,12 +138,12 @@ protected:
     }
 
     // The tags shown in the row, read from the right edge leftwards.
-    std::vector<int> shownFromTheRight(const BLRect &box) const {
+    [[nodiscard]] std::vector<int> shownFromTheRight(const BLRect &box) const {
         const components::BadgeRow &row = card->tagRow();
         std::vector<int> out;
 
-        for (double x = box.x + box.w - 17.0; x > box.x; x -= 1.0) {
-            const int which = row.at(x, box.y + 27.0);
+        for (int step = 17; step < box.w; ++step) {
+            const int which = row.at(box.x + box.w - step, box.y + 27.0);
 
             if (which >= 0 && (out.empty() || out.back() != which)) {
                 out.push_back(which);
@@ -464,8 +464,10 @@ TEST_F(EngineCardTest, HoverRepaintsLikeAFullFrame) {
 TEST_F(EngineCardTest, OneOrTwoTagsLeaveTheNameTheRoomItHad) {
     const std::vector<std::vector<State::BadgeSpec>> sets{
             {{.text = "Missing", .kind = State::BadgeKind::Danger, .dot = true}},
-            {{.text = "Pick a version", .kind = State::BadgeKind::Warning, .dot = false},
-             {.text = "Missing", .kind = State::BadgeKind::Danger, .dot = true}},
+            {
+                    {.text = "Pick a version", .kind = State::BadgeKind::Warning, .dot = false},
+                    {.text = "Missing", .kind = State::BadgeKind::Danger, .dot = true},
+            },
     };
 
     for (const std::vector<State::BadgeSpec> &tags : sets) {

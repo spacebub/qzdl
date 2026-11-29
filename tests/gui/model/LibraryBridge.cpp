@@ -77,10 +77,12 @@ protected:
         const std::vector<int> groups = {2, 1, 0, 1, 3, 2};
 
         made.general.groupLibrary = on;
-        made.profileGroups = {{.id = 1, .name = "Megawads", .collapsed = false},
-                              {.id = 2, .name = "Speedruns", .collapsed = false},
-                              {.id = 3, .name = "Co-op", .collapsed = true},
-                              {.id = 4, .name = "Empty", .collapsed = false}};
+        made.profileGroups = {
+                {.id = 1, .name = "Megawads", .collapsed = false},
+                {.id = 2, .name = "Speedruns", .collapsed = false},
+                {.id = 3, .name = "Co-op", .collapsed = true},
+                {.id = 4, .name = "Empty", .collapsed = false},
+        };
         made.gameGroups = {{.id = 1, .name = "Doom", .collapsed = false}};
         made.iwads[1].slot.group = 1;
 
@@ -116,13 +118,15 @@ protected:
                                   const int first,
                                   const int count,
                                   const bool collapsed = false) {
-        return {.group = group,
+        return {
+                .group = group,
                 .name = name,
                 .caption = ttk::Text::upper(name),
                 .first = first,
                 .count = count,
                 .loaded = 0,
-                .collapsed = collapsed};
+                .collapsed = collapsed,
+        };
     }
 };
 
@@ -626,7 +630,7 @@ TEST_F(LibraryBridgeTest, WorkingTheGroupsNeverReordersTheShelf) {
     install(shelved());
 
     using List = GroupsBridge::List;
-    GroupsBridge &groups = bridge().groups();
+    const GroupsBridge &groups = bridge().groups();
     const std::vector<std::string> profiles = profileNames();
     const std::vector<std::string> games = gameNames();
 

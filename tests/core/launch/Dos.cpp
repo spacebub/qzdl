@@ -454,7 +454,11 @@ TEST_F(DosTest, ADemoNameDosCannotSpellIsRefused) {
 
 TEST_F(DosTest, SpentCountsOnlyTheDashCs) {
     const Dos::Command command{
-            .program = "dosbox", .arguments = {"-conf", "x", "-c", "a", "-c", "b", "-fullscreen"}, .notes = {}};
+            .program = "dosbox",
+            .arguments = {"-conf", "x", "-c", "a", "-c", "b", "-fullscreen"},
+            // NOLINTNEXTLINE(readability-trailing-comma): the check takes the comma after an empty {} for its own.
+            .notes = {},
+    };
 
     EXPECT_EQ(Dos::spent(command), 2);
     EXPECT_EQ(Dos::spent({}), 0);

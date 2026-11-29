@@ -412,11 +412,13 @@ TEST_F(DownloadsTest, ADownloadWithAnEngineIsNotRelisted) {
     const fs::path elsewhere = tests::Sandbox::scratch("engines") / "elsewhere";
 
     Bytes::write(elsewhere, "#!/bin/sh\n");
-    listed().push_back({.name = "Mine",
-                        .file = from_path(elsewhere),
-                        .dosbox = false,
-                        .port = downloadOf(RELEASED).port,
-                        .managed = true});
+    listed().push_back({
+            .name = "Mine",
+            .file = from_path(elsewhere),
+            .dosbox = false,
+            .port = downloadOf(RELEASED).port,
+            .managed = true,
+    });
 
     make().relist();
 
@@ -427,11 +429,13 @@ TEST_F(DownloadsTest, ADownloadWithAnEngineIsNotRelisted) {
 TEST_F(DownloadsTest, ARowWhoseFileIsGoneIsPointedAtTheShelfCopy) {
     const fs::path file = unpack(RELEASED);
 
-    listed().push_back({.name = "Mine",
-                        .file = "/moved/away/dsda-doom",
-                        .dosbox = false,
-                        .port = downloadOf(RELEASED).port,
-                        .managed = true});
+    listed().push_back({
+            .name = "Mine",
+            .file = "/moved/away/dsda-doom",
+            .dosbox = false,
+            .port = downloadOf(RELEASED).port,
+            .managed = true,
+    });
 
     make().relist();
 
@@ -448,11 +452,13 @@ TEST_F(DownloadsTest, ARowWhoseFileStillExistsKeepsItsPathAtRelist) {
     const fs::path elsewhere = tests::Sandbox::scratch("engines") / "kept";
 
     Bytes::write(elsewhere, "#!/bin/sh\n");
-    listed().push_back({.name = "Mine",
-                        .file = from_path(elsewhere),
-                        .dosbox = false,
-                        .port = downloadOf(RELEASED).port,
-                        .managed = true});
+    listed().push_back({
+            .name = "Mine",
+            .file = from_path(elsewhere),
+            .dosbox = false,
+            .port = downloadOf(RELEASED).port,
+            .managed = true,
+    });
 
     make().relist();
 
@@ -774,11 +780,13 @@ TEST_F(DownloadsTest, AClickDuringTheStartFindJoinsItAndAddsToAListFilledMeanwhi
 TEST_F(DownloadsTest, ForgetRemovesTheEngineAndTheFilesOfItsDownload) {
     const fs::path file = unpack(RELEASED);
 
-    listed().push_back({.name = "Dsda",
-                        .file = from_path(file),
-                        .dosbox = false,
-                        .port = downloadOf(RELEASED).port,
-                        .managed = true});
+    listed().push_back({
+            .name = "Dsda",
+            .file = from_path(file),
+            .dosbox = false,
+            .port = downloadOf(RELEASED).port,
+            .managed = true,
+    });
 
     make().forget(0);
 
@@ -792,11 +800,13 @@ TEST_F(DownloadsTest, ForgetRemovesTheEngineAndTheFilesOfItsDownload) {
 TEST_F(DownloadsTest, ForgetOfAnEngineOutsideEveryDownloadOnlyRemovesTheEngine) {
     const fs::path file = unpack(RELEASED);
 
-    listed().push_back({.name = "Dsda",
-                        .file = from_path(file),
-                        .dosbox = false,
-                        .port = downloadOf(RELEASED).port,
-                        .managed = true});
+    listed().push_back({
+            .name = "Dsda",
+            .file = from_path(file),
+            .dosbox = false,
+            .port = downloadOf(RELEASED).port,
+            .managed = true,
+    });
     listed().push_back({.name = "Other", .file = "/usr/games/other", .dosbox = false});
 
     make().forget(1);
@@ -819,11 +829,13 @@ TEST_F(DownloadsTest, RemoveTakesTheDownloadFilesAndOnlyTheEngineItKeeps) {
     const fs::path file = unpack(RELEASED);
     const std::string inside = from_path(file.parent_path() / "other-build");
 
-    listed().push_back({.name = "Dsda",
-                        .file = from_path(file),
-                        .dosbox = false,
-                        .port = downloadOf(RELEASED).port,
-                        .managed = true});
+    listed().push_back({
+            .name = "Dsda",
+            .file = from_path(file),
+            .dosbox = false,
+            .port = downloadOf(RELEASED).port,
+            .managed = true,
+    });
     listed().push_back({.name = "Keep", .file = "/usr/games/keep", .dosbox = false});
     listed().push_back({.name = "Older", .file = inside, .dosbox = false});
 
@@ -839,18 +851,20 @@ TEST_F(DownloadsTest, RemoveTakesTheDownloadFilesAndOnlyTheEngineItKeeps) {
 
 // A relative executable in portable mode leaves no data directory, so every port directory is empty.
 TEST_F(DownloadsTest, WithoutADataDirectoryNoFileOutsideIsDeleted) {
-    const fs::path executable = ttk::Paths::executable();
+    const fs::path &executable = ttk::Paths::executable();
     const fs::path kept = tests::Sandbox::scratch("engines-kept") / "dsda-doom";
 
     Bytes::write(kept, "#!/bin/sh\n");
     ttk::Paths::set_executable("ZDL4");
     ConfigPaths::setPortable(true);
 
-    listed().push_back({.name = "Dsda",
-                        .file = from_path(kept),
-                        .dosbox = false,
-                        .port = downloadOf(RELEASED).port,
-                        .managed = true});
+    listed().push_back({
+            .name = "Dsda",
+            .file = from_path(kept),
+            .dosbox = false,
+            .port = downloadOf(RELEASED).port,
+            .managed = true,
+    });
     listed().push_back({.name = "Keep", .file = "/usr/games/keep", .dosbox = false});
 
     make().remove(indexOf(RELEASED));
@@ -867,11 +881,13 @@ TEST_F(DownloadsTest, WithoutADataDirectoryNoFileOutsideIsDeleted) {
 TEST_F(DownloadsTest, RemoveTakesTheRowItKeepsWhereverItsFileIs) {
     unpack(RELEASED);
 
-    listed().push_back({.name = "Moved",
-                        .file = "/usr/games/moved",
-                        .dosbox = false,
-                        .port = downloadOf(RELEASED).port,
-                        .managed = true});
+    listed().push_back({
+            .name = "Moved",
+            .file = "/usr/games/moved",
+            .dosbox = false,
+            .port = downloadOf(RELEASED).port,
+            .managed = true,
+    });
 
     make().remove(indexOf(RELEASED));
 
@@ -894,11 +910,13 @@ TEST_F(DownloadsTest, ForgetKeepsTheFilesForAnEngineAddedByHandInsideThePortsFol
 TEST_F(DownloadsTest, ForgetDeletesTheFolderForAManagedRowWithAFileElsewhere) {
     const fs::path file = unpack(RELEASED);
 
-    listed().push_back({.name = "Moved",
-                        .file = "/usr/games/moved",
-                        .dosbox = false,
-                        .port = downloadOf(RELEASED).port,
-                        .managed = true});
+    listed().push_back({
+            .name = "Moved",
+            .file = "/usr/games/moved",
+            .dosbox = false,
+            .port = downloadOf(RELEASED).port,
+            .managed = true,
+    });
 
     make().forget(0);
 
@@ -1123,11 +1141,13 @@ TEST_F(DownloadsTest, AnInstalledDownloadIsPutInTheList) {
 TEST_F(DownloadsTest, InstallPointsTheListedRowAtTheNewProgram) {
     download(Bytes::zip({{.name = fileOf(), .bytes = "#!/bin/sh\n"}}));
 
-    listed().push_back({.name = "My Dsda",
-                        .file = "/old/dsda-doom",
-                        .dosbox = false,
-                        .port = downloadOf(RELEASED).port,
-                        .managed = true});
+    listed().push_back({
+            .name = "My Dsda",
+            .file = "/old/dsda-doom",
+            .dosbox = false,
+            .port = downloadOf(RELEASED).port,
+            .managed = true,
+    });
 
     make();
     primed();

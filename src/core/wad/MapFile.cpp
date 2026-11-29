@@ -119,9 +119,11 @@ std::string MapFile::language() {
 }
 
 std::string MapFile::mapInfo() {
-    std::string text = lump("ZMAPINFO");
+    if (std::string text = lump("ZMAPINFO"); !text.empty()) {
+        return text;
+    }
 
-    return text.empty() ? lump("MAPINFO") : text;
+    return lump("MAPINFO");
 }
 
 size_t MapFile::rankOf(const std::span<const std::string_view> names, const std::string_view stem) {

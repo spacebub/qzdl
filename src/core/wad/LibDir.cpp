@@ -219,9 +219,11 @@ bool LibDir::isGame() {
 
 // The port reads it from the root only.
 std::string LibDir::mapInfo() {
-    std::string text = fileNamed(_file, "ZMAPINFO");
+    if (std::string text = fileNamed(_file, "ZMAPINFO"); !text.empty()) {
+        return text;
+    }
 
-    return text.empty() ? fileNamed(_file, "MAPINFO") : text;
+    return fileNamed(_file, "MAPINFO");
 }
 
 bool LibDir::isMapXX() {

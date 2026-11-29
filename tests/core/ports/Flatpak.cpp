@@ -48,16 +48,18 @@ TEST(FlatpakExport, AnExportLivesInFlatpakExportsBin) {
 }
 
 TEST(FlatpakExport, TheTextOfAPathAnswersAsThePath) {
-    for (const std::string_view file : {"/var/lib/flatpak/exports/bin/org.zdoom.UZDoom",
-                                        "flatpak/exports/bin/org.zdoom.UZDoom",
-                                        "/var/lib/flatpak//exports/bin//org.zdoom.UZDoom",
-                                        "/var/lib/flatpak/exports/bin/",
-                                        "/var/lib/flatpak/exports/bin/org.zdoom.UZDoom/",
-                                        "/var/lib/flatpak/app/org.zdoom.UZDoom",
-                                        "/usr/bin/uzdoom",
-                                        "uzdoom",
-                                        "/",
-                                        ""}) {
+    for (const std::string_view file : {
+                 "/var/lib/flatpak/exports/bin/org.zdoom.UZDoom",
+                 "flatpak/exports/bin/org.zdoom.UZDoom",
+                 "/var/lib/flatpak//exports/bin//org.zdoom.UZDoom",
+                 "/var/lib/flatpak/exports/bin/",
+                 "/var/lib/flatpak/exports/bin/org.zdoom.UZDoom/",
+                 "/var/lib/flatpak/app/org.zdoom.UZDoom",
+                 "/usr/bin/uzdoom",
+                 "uzdoom",
+                 "/",
+                 "",
+         }) {
         EXPECT_EQ(Flatpak::exported(file),
                   fs::path(file).parent_path().filename() == "bin"
                           && fs::path(file).parent_path().parent_path().filename() == "exports"
@@ -332,11 +334,13 @@ TEST(FlatpakVersion, ARefreshLeavesManagedDosboxAndOtherEnginesAlone) {
 
 TEST(FlatpakVersion, AnInstallThatNamesNoReleaseKeepsTheStoredVersion) {
     const fs::path root = tests::Sandbox::scratch("flatpak-unnamed-kept") / "flatpak";
-    std::vector<Engine> engines = {{
-            .name = "UZDoom",
-            .file = tests::deployFlatpak(root, "org.zdoom.UZDoom").exported.string(),
-            .version = "4.14.3",
-    }};
+    std::vector<Engine> engines = {
+            {
+                    .name = "UZDoom",
+                    .file = tests::deployFlatpak(root, "org.zdoom.UZDoom").exported.string(),
+                    .version = "4.14.3",
+            },
+    };
 
     EXPECT_TRUE(Detect::installedVersions(engines).empty());
     EXPECT_FALSE(Detect::storeVersions(engines, Detect::installedVersions(engines)));

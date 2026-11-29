@@ -349,7 +349,7 @@ TEST_F(AddonsPanelOnThePage, ThePageReadsTheMeasuredFloor) {
     rig().go(State::Page::Profile);
     rig().turn();
 
-    auto *panel = parts::find<components::AddonsPanel>(&rig().profile());
+    const auto *panel = parts::find<components::AddonsPanel>(&rig().profile());
     const double wide = panel->minWidth;
 
     EXPECT_DOUBLE_EQ(wide, panel->least(canvas().type()));

@@ -57,6 +57,7 @@ constexpr const char *REFUSED = "This Flatpak only shows a notice. Install UZDoo
 std::vector<Reached> paths(const std::vector<std::pair<const char *, Access>> &listed) {
     std::vector<Reached> out;
 
+    out.reserve(listed.size());
     for (const auto &[path, access] : listed) {
         out.push_back({.path = path, .access = access});
     }
@@ -365,9 +366,10 @@ TEST_F(FlatpakTest, TheWholeLineCarriesOnlyWhatTheProfileNeeds) {
     ownFolder();
 
     for (const char *other : {"TNT.WAD", "PLUTONIA.WAD", "HERETIC.WAD"}) {
-        config.iwads.push_back(
-                {.name = other,
-                 .file = launch::wad(scratch / fs::path(other).stem() / other, "IWAD", {"MAP01"}).string()});
+        config.iwads.push_back({
+                .name = other,
+                .file = launch::wad(scratch / fs::path(other).stem() / other, "IWAD", {"MAP01"}).string(),
+        });
     }
 
     profile().environment = {{.name = "QZDL_PROBE", .value = "sdf"}};
@@ -725,17 +727,19 @@ TEST_F(FlatpakTest, ASavedCommandRunsTheFlatpakWithTheGrantsOfTheLaunch) {
     profile().files = {{.file = addon.string()}};
     typed("{source_port} -iwad {game} -file {addon_1}");
 
-    const Strings expected = {"run",
-                              rw(own()),
-                              ro(iwads),
-                              ro(addon),
-                              wadFolder(),
-                              "--command=uzdoom",
-                              "org.zdoom.UZDoom",
-                              "-iwad",
-                              game().string(),
-                              "-file",
-                              addon.string()};
+    const Strings expected = {
+            "run",
+            rw(own()),
+            ro(iwads),
+            ro(addon),
+            wadFolder(),
+            "--command=uzdoom",
+            "org.zdoom.UZDoom",
+            "-iwad",
+            game().string(),
+            "-file",
+            addon.string(),
+    };
 
     EXPECT_EQ(Command::shown(config).trouble, "");
     EXPECT_EQ(ttk::Text::parse_arguments(Command::line(config)), led(flatpak, expected)) << Command::line(config);
@@ -884,8 +888,10 @@ TEST_F(FlatpakTest, TheNetgameSaveAHostLoadsIsRead) {
 TEST_F(FlatpakTest, AnAutoexecAndADemoAmongTheAddOnsAreRead) {
     launch::write(scratch / "cfgs" / "auto.cfg", "bind x y\n");
     launch::write(scratch / "demos" / "old.lmp", "demo");
-    profile().files = {{.file = (scratch / "cfgs" / "auto.cfg").string()},
-                       {.file = (scratch / "demos" / "old.lmp").string()}};
+    profile().files = {
+            {.file = (scratch / "cfgs" / "auto.cfg").string()},
+            {.file = (scratch / "demos" / "old.lmp").string()},
+    };
 
     const std::vector<Reached> reached = reachedBy("gzdoom");
 

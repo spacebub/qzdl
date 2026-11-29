@@ -61,13 +61,13 @@ bench::Rig &page(const int profiles, const int files, const bool grouped = false
 }
 
 template <typename Kind>
-void gather(ttk::Widget *from, std::vector<Kind *> &out) {
-    if (auto *hit = dynamic_cast<Kind *>(from); hit != nullptr) {
+void gather(ttk::Widget &from, std::vector<Kind *> &out) {
+    if (auto *hit = dynamic_cast<Kind *>(&from); hit != nullptr) {
         out.push_back(hit);
     }
 
-    for (const ttk::Widget::Ptr &child : from->children()) {
-        gather(child.get(), out);
+    for (const ttk::Widget::Ptr &child : from.children()) {
+        gather(*child, out);
     }
 }
 
@@ -381,7 +381,7 @@ BENCHMARK(Profile_setFileGroup);
 components::AddonList *addonList(bench::Rig &rig) {
     std::vector<components::AddonList *> lists;
 
-    gather(&rig.profile(), lists);
+    gather(rig.profile(), lists);
 
     return lists.size() == 1 ? lists.front() : nullptr;
 }
@@ -584,7 +584,7 @@ void Profile_flagsDialogTick(benchmark::State &state) {
 
     std::vector<ttk::Check *> checks;
 
-    gather(dialog, checks);
+    gather(*dialog, checks);
 
     if (checks.empty()) {
         state.SkipWithError("the dialog has no check boxes");

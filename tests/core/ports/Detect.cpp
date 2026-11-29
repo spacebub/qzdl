@@ -391,7 +391,8 @@ TEST(DetectUnlisted, AListedFileIsSkipped) {
 
 TEST(DetectUnlisted, ASecondInstallOfAListedPortIsAdded) {
     const std::vector<Engine> listed = {
-            Detect::engine({.port = Port::Port::woof, .name = "Woof!", .file = "/nowhere/native/woof", .dos = false})};
+            Detect::engine({.port = Port::Port::woof, .name = "Woof!", .file = "/nowhere/native/woof", .dos = false}),
+    };
     const std::vector<Detect::Found> found = {
             {.port = Port::Port::woof, .name = "Woof!", .file = "/nowhere/flatpak/woof", .dos = false},
     };

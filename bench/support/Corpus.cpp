@@ -548,7 +548,7 @@ const Tree &forest() {
 
         for (size_t at = 0; at < level.size(); ++at) {
             std::filesystem::create_directories(level[at]);
-            std::ofstream(level[at] / "titlepic.png");
+            const std::ofstream picture(level[at] / "titlepic.png");
             out.files.push_back(
                     (level[at] / ((at % 20 == 0 ? "zq" : "map") + std::to_string(at) + ".wad")).generic_string());
             std::ofstream(out.files.back());

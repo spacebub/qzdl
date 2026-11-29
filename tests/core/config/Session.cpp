@@ -68,7 +68,7 @@ Strings versionCopies(const fs::path &folder) {
     std::error_code code;
 
     for (const fs::directory_entry &entry : fs::directory_iterator(folder, code)) {
-        if (const std::string name = entry.path().filename().string(); name.find(".json.v") != std::string::npos) {
+        if (const std::string name = entry.path().filename().string(); name.contains(".json.v")) {
             out.push_back(name);
         }
     }

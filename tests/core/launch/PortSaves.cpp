@@ -2376,24 +2376,56 @@ struct WindowsCase {
 };
 
 constexpr std::array<WindowsRoot, 4> ROOT_BY_INI = {
-        WindowsRoot::savedGames, WindowsRoot::saveBeside, WindowsRoot::savedGames, WindowsRoot::savedGames};
+        WindowsRoot::savedGames,
+        WindowsRoot::saveBeside,
+        WindowsRoot::savedGames,
+        WindowsRoot::savedGames,
+};
 constexpr std::array<WindowsRoot, 4> SAVE_BESIDE = {
-        WindowsRoot::saveBeside, WindowsRoot::saveBeside, WindowsRoot::savedGames, WindowsRoot::savedGames};
+        WindowsRoot::saveBeside,
+        WindowsRoot::saveBeside,
+        WindowsRoot::savedGames,
+        WindowsRoot::savedGames,
+};
 constexpr std::array<WindowsRoot, 4> BESIDE = {
-        WindowsRoot::beside, WindowsRoot::beside, WindowsRoot::savedGames, WindowsRoot::savedGames};
+        WindowsRoot::beside,
+        WindowsRoot::beside,
+        WindowsRoot::savedGames,
+        WindowsRoot::savedGames,
+};
 
 constexpr std::array<WindowsRoot, 4> ALWAYS_BESIDE = {
-        WindowsRoot::beside, WindowsRoot::beside, WindowsRoot::beside, WindowsRoot::beside};
+        WindowsRoot::beside,
+        WindowsRoot::beside,
+        WindowsRoot::beside,
+        WindowsRoot::beside,
+};
 
 constexpr std::array<WindowsIni, 4> INI_BY_INI = {
-        WindowsIni::myGames, WindowsIni::portable, WindowsIni::myGames, WindowsIni::myGames};
+        WindowsIni::myGames,
+        WindowsIni::portable,
+        WindowsIni::myGames,
+        WindowsIni::myGames,
+};
 constexpr std::array<WindowsIni, 4> PORTABLE_FIRST = {
-        WindowsIni::besideForUser, WindowsIni::portable, WindowsIni::appData, WindowsIni::portable};
+        WindowsIni::besideForUser,
+        WindowsIni::portable,
+        WindowsIni::appData,
+        WindowsIni::portable,
+};
 constexpr std::array<WindowsIni, 4> NO_PORTABLE = {
-        WindowsIni::besideForUser, WindowsIni::besideForUser, WindowsIni::appData, WindowsIni::appData};
+        WindowsIni::besideForUser,
+        WindowsIni::besideForUser,
+        WindowsIni::appData,
+        WindowsIni::appData,
+};
 
 constexpr std::array<WindowsIni, 4> ALWAYS_FOR_USER = {
-        WindowsIni::besideForUser, WindowsIni::besideForUser, WindowsIni::besideForUser, WindowsIni::besideForUser};
+        WindowsIni::besideForUser,
+        WindowsIni::besideForUser,
+        WindowsIni::besideForUser,
+        WindowsIni::besideForUser,
+};
 
 constexpr std::array WINDOWS_CASES = std::to_array<WindowsCase>({
         {"gzdoom", "", ROOT_BY_INI, INI_BY_INI},
@@ -2509,7 +2541,11 @@ TEST(PortSavesWindows, GzdoomFrom4_9_0ReadsMyGamesThenTheUserIniThenAppDataThenT
         const Engine engine{.name = "Port", .file = std::string("/games/") + file, .version = version};
         const Dialect::Features features = Dialect::of(engine).features;
         const std::vector<WindowsIni> every = {
-                WindowsIni::portable, WindowsIni::myGames, WindowsIni::besideForUser, WindowsIni::appData};
+                WindowsIni::portable,
+                WindowsIni::myGames,
+                WindowsIni::besideForUser,
+                WindowsIni::appData,
+        };
 
         EXPECT_EQ(PortSaves::windowsIni(features, false, onDisk(every)), WindowsIni::portable)
                 << file << " " << version;

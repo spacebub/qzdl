@@ -49,8 +49,10 @@ protected:
     }
 
     static std::vector<Readmes::File> two() {
-        return {{.name = "mod.txt", .inside = false, .body = "beside"},
-                {.name = "credits.txt", .inside = true, .body = "people"}};
+        return {
+                {.name = "mod.txt", .inside = false, .body = "beside"},
+                {.name = "credits.txt", .inside = true, .body = "people"},
+        };
     }
 };
 

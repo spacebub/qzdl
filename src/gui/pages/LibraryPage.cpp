@@ -214,7 +214,7 @@ public:
 
     void hover(const Pointer &at) override {
         const BLRect adder = _view->adderBox();
-        const bool over = within(adder, at);
+        const bool over = inside(adder, at);
 
         if (over != _lit) {
             _lit = over;
@@ -253,10 +253,10 @@ public:
     // Only the adder and the bands answer a press, and a keyboard click lands elsewhere.
     [[nodiscard]] bool takes_focus() const override { return false; }
 
-    bool press(const Pointer &at) override { return within(_view->adderBox(), at) || bandAt(at) >= 0; }
+    bool press(const Pointer &at) override { return inside(_view->adderBox(), at) || bandAt(at) >= 0; }
 
     void release(const Pointer &at) override {
-        if (within(_view->adderBox(), at)) {
+        if (inside(_view->adderBox(), at)) {
             _view->addPressed();
 
             return;
@@ -298,7 +298,7 @@ public:
     }
 
 private:
-    static bool within(const BLRect &box, const Pointer &at) {
+    static bool inside(const BLRect &box, const Pointer &at) {
         return at.x >= box.x && at.x < box.x + box.w && at.y >= box.y && at.y < box.y + box.h;
     }
 
@@ -307,7 +307,7 @@ private:
         const std::vector<State::Section> &sections = _view->_sections;
 
         for (size_t band = 0; band < sections.size(); ++band) {
-            if (sections[band].group != 0 && within(_view->bandBox(band), at)) {
+            if (sections[band].group != 0 && inside(_view->bandBox(band), at)) {
                 return static_cast<int>(band);
             }
         }

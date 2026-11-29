@@ -138,7 +138,8 @@ TEST_F(SkillFiles, ZmapinfoWinsOverMapinfoInTheSameFile) {
                             {.name = "zmapinfo.txt", .bytes = R"(skill zip {})", .method = Bytes::DEFLATED},
                     }));
 
-    const MapFile::Maps &wad = MapFile::maps(written("both.wad", Bytes::wad("PWAD", lumps)).string());
+    const std::string both = written("both.wad", Bytes::wad("PWAD", lumps)).string();
+    const MapFile::Maps &wad = MapFile::maps(both);
 
     ASSERT_EQ(wad.skills.size(), 1U);
     EXPECT_EQ(wad.skills.front().id, "zdoom");

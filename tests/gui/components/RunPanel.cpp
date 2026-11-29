@@ -229,9 +229,11 @@ Config grouped(const bool on = true) {
 
     made.iwads.resize(5);
     made.general.groupLibrary = on;
-    made.gameGroups = {{.id = 1, .name = "Doom", .collapsed = false},
-                       {.id = 3, .name = "Empty", .collapsed = false},
-                       {.id = 2, .name = "Heretic and Hexen", .collapsed = true}};
+    made.gameGroups = {
+            {.id = 1, .name = "Doom", .collapsed = false},
+            {.id = 3, .name = "Empty", .collapsed = false},
+            {.id = 2, .name = "Heretic and Hexen", .collapsed = true},
+    };
     made.iwads[4].slot = {.group = 1, .place = 0};
     made.iwads[0].slot = {.group = 1, .place = 1};
     made.iwads[3].slot = {.group = 2, .place = 0};

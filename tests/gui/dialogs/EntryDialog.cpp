@@ -84,11 +84,13 @@ protected:
     void show(const std::string &named, const std::string &path) {
         mount(std::make_unique<EntryDialog>(
                 "Edit Doom II", GameEntry{.name = named, .file = path}, files, [this](const GameEntry &game) {
-                    answers.push_back({.name = game.name,
-                                       .file = game.file,
-                                       .dos = false,
-                                       .port = Port::Port::unknown,
-                                       .version = ""});
+                    answers.push_back({
+                            .name = game.name,
+                            .file = game.file,
+                            .dos = false,
+                            .port = Port::Port::unknown,
+                            .version = "",
+                    });
                 }));
     }
 
@@ -1023,9 +1025,10 @@ TEST_F(EntryDialogTest, APickIsStoredForAForkOrAnUnknownName) {
 }
 
 TEST_F(EntryDialogTest, FromTheFileNameTakesAVariantBackToItsOwnPort) {
-    for (const auto &[path, picked, own] :
-         {std::tuple{"/ports/crispy-heretic", Port::Port::chocolate, Port::Port::crispyHeretic},
-          std::tuple{"/ports/glboom-plus", Port::Port::prboomPlus, Port::Port::glboomPlus}}) {
+    for (const auto &[path, picked, own] : {
+                 std::tuple{"/ports/crispy-heretic", Port::Port::chocolate, Port::Port::crispyHeretic},
+                 std::tuple{"/ports/glboom-plus", Port::Port::prboomPlus, Port::Port::glboomPlus},
+         }) {
         ASSERT_NO_FATAL_FAILURE(showEngine({.name = "Mine", .file = path, .port = picked}));
         ASSERT_EQ(port->current(), listed(Port::known(picked).id, false)) << path;
 
@@ -1076,6 +1079,7 @@ TEST_F(EntryDialogTest, ATypedPathFillsAgainPastAShorterFile) {
 namespace {
 
 // The version text three test programs carry. Any other file has none.
+// NOLINTNEXTLINE(modernize-use-string-view): a VersionReader returns std::string.
 std::string versionText(const std::filesystem::path &file) {
     const std::string path = file.generic_string();
 

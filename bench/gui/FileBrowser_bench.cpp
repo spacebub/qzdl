@@ -123,11 +123,11 @@ void unfold(bench::Rig &rig, const bool all) {
         browsed(rig);
         turned = false;
 
-        for (size_t at = 0; at < rows.size(); ++at) {
-            const bool folded = !all && rows[at].picks == 0;
+        for (const State::BrowserRow &row : rows) {
+            const bool folded = !all && row.picks == 0;
 
-            if (rows[at].folder && rows[at].folded != folded) {
-                rig.config().browser().fold(rows[at].path, folded);
+            if (row.folder && row.folded != folded) {
+                rig.config().browser().fold(row.path, folded);
                 turned = true;
             }
         }
@@ -303,7 +303,7 @@ void FileBrowser_searchForest(benchmark::State &state) {
 
     for ([[maybe_unused]] const auto step : state) {
         FileBrowser::search(
-                listed.root, needle, wanted, {}, std::stop_token(), [&](std::vector<FileBrowser::Entry> batch) {
+                listed.root, needle, wanted, {}, std::stop_token(), [&](const std::vector<FileBrowser::Entry> &batch) {
                     found = batch.size();
                     ++batches;
                 });

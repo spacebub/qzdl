@@ -135,9 +135,11 @@ protected:
         const std::vector<int> groups = {2, 1, 0, 1, 3, 2};
 
         made.general.groupLibrary = on;
-        made.profileGroups = {{.id = 1, .name = "Megawads", .collapsed = false},
-                              {.id = 2, .name = "Speedruns", .collapsed = false},
-                              {.id = 3, .name = "Co-op", .collapsed = true}};
+        made.profileGroups = {
+                {.id = 1, .name = "Megawads", .collapsed = false},
+                {.id = 2, .name = "Speedruns", .collapsed = false},
+                {.id = 3, .name = "Co-op", .collapsed = true},
+        };
 
         for (size_t at = 0; at < groups.size(); ++at) {
             made.profiles[at].slot.group = groups[at];
@@ -1117,7 +1119,7 @@ TEST_F(LibraryPageTest, TheBandMenuRenamesTheGroup) {
 
     paging::click(rig().ui(), shelf.x + shelf.w - ttk::Theme::bleed - 18.0, bandAbove(cards().front()).y);
 
-    ttk::Widget *popups = rig().ui().layer(ttk::Root::POPUPS);
+    const ttk::Widget *popups = rig().ui().layer(ttk::Root::POPUPS);
 
     ASSERT_EQ(popups->children().size(), 1U);
 
@@ -1237,7 +1239,7 @@ TEST_F(LibraryPageTest, TheBandMenuAnswersOnlyInsideItsBox) {
 
     const BLRect button = menuAbove(cards().front());
     const double y = bandAbove(cards().front()).y;
-    ttk::Widget *popups = rig().ui().layer(ttk::Root::POPUPS);
+    const ttk::Widget *popups = rig().ui().layer(ttk::Root::POPUPS);
 
     paging::click(rig().ui(), button.x - 1.0, y);
     rig().turn();

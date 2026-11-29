@@ -1572,7 +1572,7 @@ void core(const World &world, Tally &tally) {
     const fs::path scratch = tests::Sandbox::scratch("core");
 
     // The config as a start and a save handle it, at the sizes people have.
-    for (const auto [engines, profiles, addons] :
+    for (const auto &[engines, profiles, addons] :
          {std::tuple{8, 12, 3}, std::tuple{12, 40, 8}, std::tuple{32, 64, 16}}) {
         const Config made = tests::Fixtures::shaped(engines, profiles, addons);
         const fs::path at = scratch / ("shaped-" + std::to_string(profiles) + ".json");
