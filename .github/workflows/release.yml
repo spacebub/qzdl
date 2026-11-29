@@ -9,7 +9,7 @@ on:
         default: false
 
 env:
-  LLVM_VERSION: "22"
+  LLVM_VERSION: "23"
   GCC_VERSION: "15"
   CMAKE_VERSION: "4.4.3"
   LINUXDEPLOY_VERSION: "1-alpha-20251107-1"
@@ -71,7 +71,7 @@ jobs:
           export DEBIAN_FRONTEND=noninteractive
           apt-get update
           apt-get install -y --no-install-recommends \
-            ca-certificates curl file git gnupg lsb-release wget xz-utils zip zstd \
+            ca-certificates curl file git gnupg xz-utils zip zstd \
             software-properties-common build-essential ninja-build pkg-config \
             libcurl4-openssl-dev \
             libx11-dev libxext-dev libxcursor-dev libxi-dev libxfixes-dev \
@@ -79,14 +79,24 @@ jobs:
             libwayland-dev libwayland-bin libegl1-mesa-dev
 
           add-apt-repository -y ppa:ubuntu-toolchain-r/test
-          apt-get install -y --no-install-recommends "g++-${GCC_VERSION}"
 
-          wget -q https://apt.llvm.org/llvm.sh
-          chmod +x llvm.sh
-          ./llvm.sh "${LLVM_VERSION}"
+          . /etc/os-release
+          install -d /etc/apt/keyrings
+          curl -fsSL https://apt.llvm.org/llvm-snapshot.gpg.key -o /etc/apt/keyrings/apt.llvm.org.asc
+          printf '%s\n' \
+            "Types: deb" \
+            "URIs: https://apt.llvm.org/${VERSION_CODENAME}/" \
+            "Suites: llvm-toolchain-${VERSION_CODENAME}-${LLVM_VERSION}" \
+            "Components: main" \
+            "Signed-By: /etc/apt/keyrings/apt.llvm.org.asc" \
+            > /etc/apt/sources.list.d/llvm.sources
 
-          wget -q "https://github.com/Kitware/CMake/releases/download/v${CMAKE_VERSION}/cmake-${CMAKE_VERSION}-linux-x86_64.tar.gz"
-          tar -xzf "cmake-${CMAKE_VERSION}-linux-x86_64.tar.gz" -C /opt
+          apt-get update
+          apt-get install -y --no-install-recommends \
+            "g++-${GCC_VERSION}" "clang-${LLVM_VERSION}" "lld-${LLVM_VERSION}" "llvm-${LLVM_VERSION}"
+
+          curl -fsSL "https://github.com/Kitware/CMake/releases/download/v${CMAKE_VERSION}/cmake-${CMAKE_VERSION}-linux-x86_64.tar.gz" \
+            | tar -xz -C /opt
           echo "/opt/cmake-${CMAKE_VERSION}-linux-x86_64/bin" >> "$GITHUB_PATH"
 
       - name: Install the AppImage tools
@@ -139,7 +149,8 @@ jobs:
           CXX: clang++-${{ env.LLVM_VERSION }}
           CXXFLAGS: --gcc-install-dir=/usr/lib/gcc/x86_64-linux-gnu/${{ env.GCC_VERSION }}
         run: |
-          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DQZDL_RELEASE=ON
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DQZDL_RELEASE=ON \
+            -DCMAKE_EXE_LINKER_FLAGS=-fuse-ld=lld
           cmake --build build
 
       - name: Package

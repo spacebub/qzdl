@@ -15,28 +15,30 @@ if [ ! -f "$BUILD_DIR/compile_commands.json" ]; then
     exit 1
 fi
 
-# Third party and generated sources are not ours to fix.
+DB_DIR=$(mktemp -d)
+trap 'rm -rf "$DB_DIR"' EXIT
+
+# Third party and generated sources are not ours to fix. clang-tidy checks every
+# entry of a file. Tests and bench trees compile the gui sources again, so the
+# database keeps one entry per file.
 FILES=$(python3 -c '
 import json, sys
-root, db = sys.argv[1], sys.argv[2]
-# A tests tree compiles the gui sources a second time, into qzdl_test_gui.
-seen = set()
+root, db, out = sys.argv[1:4]
+kept = {}
 for entry in json.load(open(db)):
     path = entry["file"]
-    if not path.startswith(root + "/src/"):
-        continue
-    if "/external/" in path or path in seen:
-        continue
-    seen.add(path)
-    print(path)
-' "$ROOT" "$BUILD_DIR/compile_commands.json")
+    if path.startswith(root + "/src/") and "/external/" not in path:
+        kept.setdefault(path, entry)
+json.dump(list(kept.values()), open(out + "/compile_commands.json", "w"))
+print("\n".join(kept))
+' "$ROOT" "$BUILD_DIR/compile_commands.json" "$DB_DIR")
 
 # The check set and the per-check opt-outs live in .clang-tidy. Warnings are not
 # errors there, so clang-tidy exits 0 with a page of them: the output is what says
 # whether anything was found.
 echo "== clang-tidy =="
 
-REPORT=$(echo "$FILES" | xargs -P "$(nproc)" -I{} clang-tidy -p "$BUILD_DIR" --quiet "{}" 2>&1) \
+REPORT=$(echo "$FILES" | xargs -P "$(nproc)" -I{} clang-tidy -p "$DB_DIR" --quiet "{}" 2>&1) \
     || { printf '%s\n' "$REPORT"; echo "clang-tidy failed to run" >&2; exit 1; }
 
 printf '%s\n' "$REPORT"
