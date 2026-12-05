@@ -71,9 +71,9 @@ protected:
     ttk::GlyphButton &copy() { return *parts::hinted<ttk::GlyphButton>(&dock(), "Copy all of it"); }
 
     ttk::GlyphButton &fold() {
-        ttk::GlyphButton *open = parts::hinted<ttk::GlyphButton>(&dock(), "Open it");
+        const bool shut = parts::hinted<ttk::GlyphButton>(&dock(), "Open it") != nullptr;
 
-        return open != nullptr ? *open : *parts::hinted<ttk::GlyphButton>(&dock(), "Fold it away");
+        return *parts::hinted<ttk::GlyphButton>(&dock(), shut ? "Open it" : "Fold it away");
     }
 
     double middle() { return dock().box().y + (STRIP / 2.0); }

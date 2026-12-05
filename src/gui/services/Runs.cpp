@@ -229,9 +229,11 @@ void Runs::refused(const std::string &key, const std::string &title, const std::
     run.since = std::chrono::steady_clock::now();
 
     open(key)->note("It would not start: " + reason);
-    _times[key] = Times{.started = std::chrono::system_clock::now(),
-                        .ended = std::chrono::system_clock::now(),
-                        .end = State::RunState::Failed};
+    _times[key] = Times{
+            .started = std::chrono::system_clock::now(),
+            .ended = std::chrono::system_clock::now(),
+            .end = State::RunState::Failed,
+    };
 
     if (_ticker == 0) {
         _ticker = _clock->every(TICK, [this] { sweep(); });

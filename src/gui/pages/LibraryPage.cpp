@@ -123,6 +123,16 @@ public:
 
         markBands(alongX, alongY);
 
+        // A carry into or out of the last group moves the tile after it.
+        const BLRect adder = _view->adderBox();
+
+        if (const BLRect was{_adder.x + alongX, _adder.y + alongY, _adder.w, _adder.h}; was != adder) {
+            invalidate(was);
+            invalidate(adder);
+        }
+
+        _adder = adder;
+
         for (int index = 0; index < count; ++index) {
             components::LibraryCard *card = _view->_cards[static_cast<size_t>(index)];
             const int at = _view->_reorder.slot(index);
@@ -395,6 +405,7 @@ private:
     bool _lit = false;
 
     std::vector<BLRect> _bands;
+    BLRect _adder{};
     int _litDrawn = -1;
 
     int _over = -1;

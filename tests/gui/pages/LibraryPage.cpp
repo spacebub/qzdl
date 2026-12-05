@@ -40,6 +40,7 @@
 #include "core/launch/Shortcut.h"
 #include "gui/components/EngineCard.h"
 #include "gui/components/LibraryCard.h"
+#include "gui/components/Mount.h"
 #include "gui/dialogs/EntryDialog.h"
 #include "gui/draw/Band.h"
 #include "gui/draw/Cards.h"
@@ -1148,6 +1149,36 @@ TEST_F(LibraryPageTest, ACardCarriedIntoAnotherGroupLandsThereInPlace) {
     canvas().run(60);
 
     EXPECT_TRUE(canvas().matchesFull());
+}
+
+TEST_F(LibraryPageTest, ACarryThatMovesTheNewProfileTileRepaintsIt) {
+    canvas().resize(1280, 1300);
+    load(shelved());
+    rig().ready();
+
+    const LibraryCard *carried = cards()[3];
+    const LibraryCard *charlie = cards()[4];
+    const double x = carried->box().x + (carried->box().w / 2.0);
+    const double y = carried->box().y + 40.0;
+    const BLPoint to{charlie->box().x + 40.0, charlie->box().y + 40.0};
+
+    rig().ui().motion(x, y);
+    rig().ui().press(ttk::Pointer{.x = x, .y = y});
+
+    // Into the last group and out again, so the tile after it steps right and back.
+    for (int step = 1; step <= 40; ++step) {
+        const double along = (step <= 20 ? step : 40 - step) / 20.0;
+
+        rig().ui().motion(x + ((to.x - x) * along), y + ((to.y - y) * along));
+        canvas().run(1);
+
+        const parts::Ink off = parts::mismatch(canvas());
+
+        ASSERT_EQ(off.pixels, 0U) << "step " << step << ": " << off;
+    }
+
+    rig().ui().release(ttk::Pointer{.x = x, .y = y});
+    rig().turn();
 }
 
 TEST_F(LibraryPageTest, ACardDroppedOnAFoldedBandGoesToTheEndOfThatGroup) {

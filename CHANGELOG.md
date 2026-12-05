@@ -28,6 +28,8 @@
 - The file browser search finds files deep in folders that were never opened
 - The minus button of a stepper, such as Duplicate tics, no longer stays greyed out after the value
   changes
+- Dragging a profile into or out of the last library group no longer leaves a ghost of the New
+  profile tile behind
 
 ## 4.7.0 - 2026-11-28
 

@@ -64,10 +64,10 @@ protected:
     Spawn::Child waiting(const bool capture, Spawn::Port what = {}) {
         what.holds = true;
 
-        return launch(what, capture);
+        return launch(capture, what);
     }
 
-    Spawn::Child launch(const Spawn::Port &what, const bool capture) {
+    Spawn::Child launch(const bool capture, const Spawn::Port &what = {}) {
         const Spawn::Child child =
                 Spawn::start(Spawn::port(directory, "port" + std::to_string(started.size()), what), capture);
 
@@ -355,7 +355,7 @@ TEST_F(RunsTest, ARelaunchStartsTheLogAfresh) {
 }
 
 TEST_F(RunsTest, ARunThatExitsCleanlyCloses) {
-    began(launch({}, false));
+    began(launch(false));
 
     ASSERT_TRUE(settles());
 
@@ -369,7 +369,7 @@ TEST_F(RunsTest, ARunThatExitsCleanlyCloses) {
 }
 
 TEST_F(RunsTest, ARunThatExitsWithAnErrorFails) {
-    began(launch({.exit = 3}, false));
+    began(launch(false, {.exit = 3}));
 
     ASSERT_TRUE(settles());
 
@@ -395,7 +395,7 @@ TEST_F(RunsTest, ARunKilledFromOutsideFails) {
 }
 
 TEST_F(RunsTest, AnEndedRunKeepsItsTab) {
-    began(launch({}, true));
+    began(launch(true));
 
     ASSERT_TRUE(settles());
 
@@ -403,11 +403,11 @@ TEST_F(RunsTest, AnEndedRunKeepsItsTab) {
 }
 
 TEST_F(RunsTest, OnlyTheLatestEndedRunKeepsItsTab) {
-    began(launch({}, false), "a");
+    began(launch(false), "a");
 
     ASSERT_TRUE(settles("a"));
 
-    began(launch({}, false), "b");
+    began(launch(false), "b");
 
     ASSERT_TRUE(settles("b"));
 
@@ -418,7 +418,7 @@ TEST_F(RunsTest, AnEndedRunLeavesRunningTabsAndOnesOpenedByHand) {
     runs->refused("shown", "Doom", "why");
     runs->show("shown");
     began(waiting(false), "going");
-    began(launch({}, false), "a");
+    began(launch(false), "a");
 
     ASSERT_TRUE(settles("a"));
 
@@ -426,12 +426,12 @@ TEST_F(RunsTest, AnEndedRunLeavesRunningTabsAndOnesOpenedByHand) {
 }
 
 TEST_F(RunsTest, AnEndedRunLeavesTheShownLog) {
-    began(launch({}, false), "a");
+    began(launch(false), "a");
 
     ASSERT_TRUE(settles("a"));
 
     runs->show("a");
-    began(launch({}, false), "b");
+    began(launch(false), "b");
 
     ASSERT_TRUE(settles("b"));
 
@@ -439,7 +439,7 @@ TEST_F(RunsTest, AnEndedRunLeavesTheShownLog) {
 }
 
 TEST_F(RunsTest, AnEndedRunSaysWhenItClosed) {
-    began(launch({}, false));
+    began(launch(false));
 
     ASSERT_TRUE(settles());
 
@@ -504,7 +504,7 @@ TEST_F(RunsTest, ASecondCloseForcesARunThatIgnoresTheFirst) {
 
 TEST_F(RunsTest, ALaunchOverARunningOneKeepsTheFirstAlive) {
     const Spawn::Child first = waiting(false);
-    const Spawn::Child second = launch({}, false);
+    const Spawn::Child second = launch(false);
 
     began(first);
     began(second);
@@ -517,7 +517,7 @@ TEST_F(RunsTest, ALaunchOverARunningOneKeepsTheFirstAlive) {
 
 TEST_F(RunsTest, ClosingTheCardStopsItsOrphan) {
     const Spawn::Child first = waiting(false);
-    const Spawn::Child second = launch({}, false);
+    const Spawn::Child second = launch(false);
 
     began(first);
     began(second);
