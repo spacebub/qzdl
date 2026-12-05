@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 4.7.1 - 2026-12-06
 
 ### Added
 
