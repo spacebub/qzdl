@@ -39,11 +39,13 @@ protected:
         rig().runs().refused(key, "Doom", "No such file.");
         rig().runs().show(key);
         rig().turn();
+        canvas().run(20);
     }
 
     void fold() {
         rig().runs().hide();
         rig().turn();
+        canvas().run(20);
     }
 
     static void expectBox(const BLRect &box, const double x, const double y, const double w, const double h) {

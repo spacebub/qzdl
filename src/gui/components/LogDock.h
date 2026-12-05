@@ -19,6 +19,7 @@
 #include <string>
 #include <vector>
 
+#include "ttk/draw/Anim.h"
 #include "ttk/toolkit/controls/GlyphButton.h"
 #include "ttk/toolkit/controls/TextView.h"
 #include "ttk/toolkit/layout/Scroll.h"
@@ -43,6 +44,9 @@ public:
 
     void arrange(ttk::Typeface &type) override;
 
+    // The panel slides open and shut under the strip.
+    bool clips(BLRect &region) const override;
+
     void paint(const ttk::Painter &painter) override;
 
     // Only the strip answers a press, and a keyboard click lands elsewhere.
@@ -54,6 +58,8 @@ public:
     void release(const ttk::Pointer &at) override;
     void hover(const ttk::Pointer &at) override;
     void leave() override;
+
+    bool advance(double now) override;
 
 private:
     struct Tab {
@@ -93,7 +99,10 @@ private:
 
     BLRect _commandTab{};
     double _strip = STRIP;
+    double _panel = 0.0;
     BLRect _well{};
+
+    ttk::Anim::Tween _slide;
 
     // What the strip was laid out from.
     std::string _mark;

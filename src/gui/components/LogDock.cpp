@@ -102,6 +102,7 @@ LogDock::LogDock(Reach *reach) : _reach(reach) {
     set_visible(false);
 
     _commandPanel = append(std::make_unique<CommandPanel>(reach));
+    _commandPanel->set_visible(false);
 
     _preview = append(std::make_unique<GlyphButton>(Glyphs::Glyph::Copy, [this] {
         Clipboard::write(State::get().cfg.commandLine);
@@ -119,15 +120,17 @@ LogDock::LogDock(Reach *reach) : _reach(reach) {
             _reach->runs.show(_tabs.front().key);
         }
     }));
-    _fold->size(BUTTON);
+    _fold->size(BUTTON)->turn(180.0);
 
     _copy = append(std::make_unique<GlyphButton>(Glyphs::Glyph::Copy, [this] {
         Clipboard::write(_reach->runs.text());
         _reach->notify.success("The output is on the clipboard.");
     }));
     _copy->size(BUTTON)->tooltip("Copy all of it");
+    _copy->set_visible(false);
 
     _scroll = append(std::make_unique<Scroll>());
+    _scroll->set_visible(false);
 
     _output = static_cast<TextView *>(_scroll->hold(std::make_unique<TextView>()));
 
@@ -147,7 +150,9 @@ double LogDock::wanted(Typeface &type, const double wide, const double tall) {
     // Laid out where the bar is, so a call outside the frame layout leaves the tabs where they are drawn.
     const double strip = layStrip(type, BLRect{_box.x, _box.y, wide, 0.0});
 
-    return strip + (opened() ? std::clamp(std::round(tall * SHARE), FLOOR, PANEL) : 0.0);
+    _panel = std::clamp(std::round(tall * SHARE), FLOOR, PANEL);
+
+    return strip + std::round(_panel * _slide.value());
 }
 
 void LogDock::openCommand(const bool open) {
@@ -196,11 +201,21 @@ void LogDock::sync() {
 
         set_visible(_onProfile || !_tabs.empty());
 
-        _commandPanel->set_visible(_commandOpen);
+        // Folding keeps what the panel showed until it has slid shut.
+        if (opened()) {
+            _commandPanel->set_visible(_commandOpen);
+            _copy->set_visible(!_open.empty());
+            _scroll->set_visible(!_open.empty());
+        }
+
+        _slide.toward(opened() ? 1.0F : 0.0F, now(), 0.22, Anim::Curve::CubicOut);
+
+        if (_slide.live()) {
+            wake();
+        }
+
         _preview->set_visible(_onProfile && !_commandOpen);
-        _copy->set_visible(!_open.empty());
-        _scroll->set_visible(!_open.empty());
-        _fold->tooltip(opened() ? "Fold it away" : "Open it")->turn(opened() ? 0.0 : 180.0);
+        _fold->tooltip(opened() ? "Fold it away" : "Open it");
 
         if (root() != nullptr) {
             root()->relayout();
@@ -234,6 +249,13 @@ void LogDock::sync() {
 
 void LogDock::syncLines() {
     const State::RunsState &runs = State::get().runs;
+
+    // The rows stay while the panel slides shut, and the next log shown is read afresh.
+    if (runs.showing.empty()) {
+        _generation = -1;
+
+        return;
+    }
 
     // Only what changed since is handed over: the log is thousands of rows, and a
     // batch usually only adds to its end. The view follows the end until somebody
@@ -335,13 +357,14 @@ void LogDock::arrange(Typeface &type) {
         _preview->place(BLRect{_well.x + _well.w - 28.0, _well.y + 2.0, 26.0, 26.0}, type);
     }
 
-    const BLRect body{_box.x + 14.0, _box.y + _strip + 12.0, _box.w - 28.0, _box.h - _strip - 12.0 - 14.0};
+    // At full height while it slides, cut off by the bottom of the bar.
+    const BLRect body{_box.x + 14.0, _box.y + _strip + 12.0, _box.w - 28.0, _panel - 12.0 - 14.0};
 
-    if (_commandOpen) {
+    if (_commandPanel->visible()) {
         _commandPanel->place(body, type);
     }
 
-    if (!_open.empty()) {
+    if (_scroll->visible()) {
         _copy->place(BLRect{body.x + body.w - BUTTON, body.y - 2.0, BUTTON, BUTTON}, type);
 
         const BLRect output{body.x, body.y + 34.0, body.w, body.h - 34.0};
@@ -355,6 +378,13 @@ void LogDock::arrange(Typeface &type) {
             _scroll->scroll_to(_scroll->reach());
         }
     }
+}
+
+bool LogDock::clips(BLRect &region) const {
+    region = _box;
+
+    // Only while sliding: a clipping ancestor stops the output view from scrolling by moving its pixels.
+    return _slide.live();
 }
 
 void LogDock::paint(const Painter &painter) {
@@ -443,21 +473,21 @@ void LogDock::paint(const Painter &painter) {
                      over && _overShut ? palette.danger : palette.faint);
     }
 
-    if (opened()) {
+    if (_slide.value() > 0.0F) {
         painter.fill(BLRect{_box.x + 1.0, _box.y + _strip, _box.w - 2.0, 1.0}, palette.border);
     }
 
-    if (const BLRect body{_box.x + 14.0, _box.y + _strip + 12.0, _box.w - 28.0, _box.h - _strip - 12.0 - 14.0};
-        !_open.empty() && painter.needed(body)) {
+    if (const BLRect body{_box.x + 14.0, _box.y + _strip + 12.0, _box.w - 28.0, _panel - 12.0 - 14.0};
+        _scroll->visible() && painter.needed(body)) {
         const BLFont &name = painter.font(600, Theme::fontBody);
-        const std::string &title = _reach->runs.titleOf(_open);
+        const std::string &title = _reach->runs.titleOf(_showing);
         const double named = painter.width(name, title);
 
         painter.label(name, BLRect{body.x, body.y, named + 1.0, 26.0}, Align::Start, title, palette.text);
         painter.label(painter.font(400, Theme::fontSmall),
                       BLRect{body.x + named + 10.0, body.y, body.w - named - 10.0 - BUTTON, 26.0},
                       Align::Start,
-                      _reach->runs.sinceOf(_open),
+                      _reach->runs.sinceOf(_showing),
                       palette.faint);
 
         const BLRect output{body.x, body.y + 34.0, body.w, body.h - 34.0};
@@ -556,6 +586,25 @@ void LogDock::leave() {
 
     _over = NOTHING;
     _overShut = false;
+}
+
+bool LogDock::advance(const double now) {
+    _slide.advance(now);
+    _fold->turn(180.0 * (1.0 - _slide.value()));
+    root()->relayout();
+
+    if (_slide.live()) {
+        return true;
+    }
+
+    if (!opened()) {
+        _commandPanel->set_visible(false);
+        _copy->set_visible(false);
+        _scroll->set_visible(false);
+        _output->set_rows({});
+    }
+
+    return false;
 }
 
 }

@@ -57,6 +57,7 @@ protected:
         rig().runs().refused(key, title, "No such file.");
         rig().runs().show(key);
         rig().turn();
+        canvas().run(20);
     }
 
     // A run still going, which ZDL4 has to ask before it closes.
@@ -64,6 +65,7 @@ protected:
         rig().runs().began(key, title, "doom -iwad doom.wad", NOBODY, ttk::Process::NOTHING);
         rig().runs().show(key);
         rig().turn();
+        canvas().run(20);
     }
 
     ttk::TextView &view() { return *parts::find<ttk::TextView>(&dock()); }
@@ -142,6 +144,7 @@ protected:
     void clickCommand() {
         parts::click(rig().ui(), dock().box().x + 40.0, middle());
         rig().turn();
+        canvas().run(20);
     }
 
     components::CommandPanel &panel() { return *parts::find<components::CommandPanel>(&dock()); }
@@ -196,6 +199,7 @@ TEST_F(CommandTabTest, RunsGetARowUnderTheCommand) {
     refused("game:Doom", "Doom");
     rig().runs().hide();
     rig().turn();
+    canvas().run(20);
 
     EXPECT_DOUBLE_EQ(dock().box().h, STRIP + 36.0);
 
@@ -203,6 +207,28 @@ TEST_F(CommandTabTest, RunsGetARowUnderTheCommand) {
     rig().turn();
 
     EXPECT_EQ(State::get().runs.showing, "game:Doom");
+}
+
+TEST_F(CommandTabTest, TheCommandSlidesOpenAndKeepsShowingWhileItSlidesShut) {
+    parts::click(rig().ui(), dock().box().x + 40.0, middle());
+    rig().turn();
+    canvas().run(4);
+
+    EXPECT_GT(wanted(TALL), STRIP);
+    EXPECT_LT(wanted(TALL), STRIP + PANEL);
+
+    canvas().run(20);
+    parts::click(rig().ui(), dock().box().x + 40.0, middle());
+    rig().turn();
+    canvas().run(4);
+
+    EXPECT_TRUE(panel().visible());
+    EXPECT_GT(wanted(TALL), STRIP);
+
+    canvas().run(20);
+
+    EXPECT_FALSE(panel().visible());
+    EXPECT_DOUBLE_EQ(wanted(TALL), STRIP);
 }
 
 TEST_F(CommandTabTest, APanelTakesAShareOfTheWindowWithAFloor) {
@@ -238,6 +264,7 @@ TEST_F(LogDockTest, FoldingKeepsTheTabAndDropsThePanel) {
     refused("game:Doom", "Doom");
     rig().runs().hide();
     rig().turn();
+    canvas().run(20);
 
     EXPECT_TRUE(dock().visible());
     EXPECT_DOUBLE_EQ(wanted(TALL), STRIP);
@@ -250,6 +277,7 @@ TEST_F(LogDockTest, TheCopyButtonShowsOnlyWithALog) {
 
     rig().runs().hide();
     rig().turn();
+    canvas().run(20);
 
     EXPECT_FALSE(copy().visible());
 }
@@ -369,6 +397,7 @@ TEST_F(LogDockTest, TheFoldButtonFoldsTheLog) {
     refused("game:Doom", "Doom");
     parts::click(rig().ui(), fold());
     rig().turn();
+    canvas().run(20);
 
     EXPECT_TRUE(State::get().runs.showing.empty());
     EXPECT_DOUBLE_EQ(wanted(TALL), STRIP);
@@ -413,6 +442,7 @@ TEST_F(LogDockTest, RunsThatDoNotFitWrapOntoMoreRows) {
 
     rig().runs().hide();
     rig().turn();
+    canvas().run(20);
 
     const double tall = dock().box().h;
 
