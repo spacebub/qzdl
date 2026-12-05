@@ -16,6 +16,8 @@
  */
 
 #include <algorithm>
+#include <array>
+#include <ctime>
 #include <ranges>
 #include <utility>
 
@@ -35,6 +37,22 @@ std::string explain(const int code) {
 
 std::chrono::milliseconds since(const std::chrono::steady_clock::time_point &when) {
     return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - when);
+}
+
+std::string timeOfDay(const std::chrono::system_clock::time_point &when) {
+    const std::time_t at = std::chrono::system_clock::to_time_t(when);
+    std::tm broken{};
+
+#ifdef _WIN32
+    localtime_s(&broken, &at);
+#else
+    localtime_r(&at, &broken);
+#endif
+
+    std::array<char, 8> written{};
+    const size_t length = std::strftime(written.data(), written.size(), "%H:%M", &broken);
+
+    return {written.data(), length};
 }
 
 }
@@ -62,6 +80,41 @@ const std::string &Runs::titleOf(const std::string &key) const {
     const auto found = _titles.find(key);
 
     return found == _titles.end() ? none : found->second;
+}
+
+State::RunState Runs::lastOf(const std::string &key) const {
+    if (const State::RunState state = stateOf(key); state != State::RunState::None) {
+        return state;
+    }
+
+    const auto found = _times.find(key);
+
+    return found == _times.end() ? State::RunState::None : found->second.end;
+}
+
+std::string Runs::sinceOf(const std::string &key) const {
+    const auto found = _times.find(key);
+
+    if (found == _times.end()) {
+        return {};
+    }
+
+    switch (lastOf(key)) {
+        case State::RunState::Launching:
+            return "Starting since " + timeOfDay(found->second.started);
+        case State::RunState::Running:
+            return "Running since " + timeOfDay(found->second.started);
+        case State::RunState::Stopping:
+            return "Stopping";
+        case State::RunState::Failed:
+            return "Failed at " + timeOfDay(found->second.ended);
+        case State::RunState::Closed:
+            return "Closed at " + timeOfDay(found->second.ended);
+        case State::RunState::None:
+            break;
+    }
+
+    return {};
 }
 
 std::string Runs::text() const {
@@ -102,6 +155,7 @@ void Runs::forget(const std::string &keep) {
         }
 
         _logs.erase(key);
+        _times.erase(key);
 
         // The title outlives the log only as long as a run still wants it: kept for
         // every distinct key, it grows for the life of the process.
@@ -132,6 +186,10 @@ void Runs::began(const std::string &key,
     run.state = State::RunState::Launching;
     run.reason.clear();
     run.since = std::chrono::steady_clock::now();
+    _times[key] = Times{.started = std::chrono::system_clock::now(), .ended = {}, .end = State::RunState::None};
+
+    // The new run keeps its tab by the same rule as any other.
+    std::erase(_pinned, key);
 
     RunLog *held = open(key);
 
@@ -171,6 +229,9 @@ void Runs::refused(const std::string &key, const std::string &title, const std::
     run.since = std::chrono::steady_clock::now();
 
     open(key)->note("It would not start: " + reason);
+    _times[key] = Times{.started = std::chrono::system_clock::now(),
+                        .ended = std::chrono::system_clock::now(),
+                        .end = State::RunState::Failed};
 
     if (_ticker == 0) {
         _ticker = _clock->every(TICK, [this] { sweep(); });
@@ -200,6 +261,10 @@ void Runs::dock(const std::string &key) {
 }
 
 void Runs::show(const std::string &key) {
+    if (std::ranges::find(_docked, key) == _docked.end()) {
+        _pinned.push_back(key);
+    }
+
     dock(key);
 
     if (_showing != key) {
@@ -286,6 +351,7 @@ void Runs::close(const std::string &key) {
     }
 
     std::erase(_docked, key);
+    std::erase(_pinned, key);
 
     pushDock();
 }
@@ -327,8 +393,9 @@ void Runs::sweep() {
     // A reaped orphan frees its profile's folder.
     bool moved = _orphans.size() != orphaned;
 
-    // Runs that ended after a stop request lose their tab.
+    // Runs that ended after a stop request lose their tab. The rest keep theirs.
     std::vector<std::string> ended;
+    std::vector<std::pair<std::string, State::RunState>> kept;
 
     for (auto each = _runs.begin(); each != _runs.end();) {
         Run &run = each->second;
@@ -384,6 +451,8 @@ void Runs::sweep() {
 
             if (going && run.state != State::RunState::Stopping) {
                 ended.push_back(each->first);
+            } else if (!up(run)) {
+                kept.emplace_back(each->first, run.state);
             }
 
             ++each;
@@ -401,8 +470,29 @@ void Runs::sweep() {
         ++each;
     }
 
+    const auto now = std::chrono::system_clock::now();
+
+    for (const auto &[key, state] : kept) {
+        _times[key].ended = now;
+        _times[key].end = state;
+    }
+
+    // A run that ends keeps its tab. Older ended tabs go, unless open or opened by hand.
+    if (!kept.empty()) {
+        std::erase_if(_docked, [this, &kept](const std::string &each) {
+            return !alive(each) && each != _showing && std::ranges::find(_pinned, each) == _pinned.end()
+                   && std::ranges::none_of(kept, [&each](const auto &end) { return end.first == each; });
+        });
+
+        pushDock();
+    }
+
     for (const std::string &key : ended) {
+        _times[key].ended = now;
+        _times[key].end = State::RunState::Closed;
+
         std::erase(_docked, key);
+        std::erase(_pinned, key);
 
         if (_showing == key) {
             _showing.clear();

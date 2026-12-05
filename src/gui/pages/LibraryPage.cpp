@@ -461,7 +461,7 @@ LibraryPage::LibraryPage(Reach *reach) : _reach(reach) {
 
     _filter = _tools->append(std::make_unique<Field>(
             "", [this](const std::string &value) { _reach->config.library().setFilter(value); }));
-    _filter->leading_glyph(Glyphs::Glyph::Search)->placeholder("Filter");
+    _filter->leading_glyph(Glyphs::Glyph::Search)->placeholder("Search");
     _filter->fixedWidth = 190.0;
 
     _scroll = column->append(std::make_unique<Scroll>());

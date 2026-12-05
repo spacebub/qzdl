@@ -16,6 +16,7 @@
  */
 
 #include <algorithm>
+#include <cmath>
 #include <string>
 #include <vector>
 
@@ -29,14 +30,18 @@
 #include "ttk/toolkit/layout/Scroll.h"
 
 #include "Mount.h"
+#include "gui/components/CommandPanel.h"
 #include "gui/components/LogDock.h"
 #include "gui/state/State.h"
 #include "support/Rig.h"
 
 namespace {
 
-constexpr double STRIP = 34.0;
+constexpr double STRIP = components::LogDock::STRIP;
+
+// The open panel in the default window, under its cap.
 constexpr double PANEL = 300.0;
+constexpr double TALL = 1200.0;
 
 // Never handed out by the process table, so stopping it reaches nothing.
 constexpr ttk::Process::Id NOBODY = 987654321;
@@ -44,6 +49,8 @@ constexpr ttk::Process::Id NOBODY = 987654321;
 class LogDockTest : public parts::Settled {
 protected:
     components::LogDock &dock() { return rig().logs(); }
+
+    double wanted(const double tall) { return dock().wanted(canvas().type(), dock().box().w, tall); }
 
     // A run that would not start, docked and shown.
     void refused(const std::string &key, const std::string &title) {
@@ -63,29 +70,41 @@ protected:
 
     ttk::GlyphButton &copy() { return *parts::hinted<ttk::GlyphButton>(&dock(), "Copy all of it"); }
 
-    ttk::GlyphButton &fold() { return *parts::hinted<ttk::GlyphButton>(&dock(), "Fold it away"); }
+    ttk::GlyphButton &fold() {
+        ttk::GlyphButton *open = parts::hinted<ttk::GlyphButton>(&dock(), "Open it");
 
-    double top() { return dock().box().y + dock().box().h - STRIP; }
+        return open != nullptr ? *open : *parts::hinted<ttk::GlyphButton>(&dock(), "Fold it away");
+    }
 
-    // Each tab is as wide as its label and 74 more, up to 240, with 8 between.
-    BLRect tab(const size_t index, const std::vector<std::string> &titles) {
-        const BLFont &face = canvas().type().at(400, ttk::Theme::fontSmall);
-        double x = dock().box().x;
+    double middle() { return dock().box().y + (STRIP / 2.0); }
+
+    // A tab is its dot, its name and its word, then the cross after it. The strip starts 6 in.
+    BLRect tab(const size_t index) {
+        const State::RunsState &runs = State::get().runs;
+        const BLFont &bold = canvas().type().at(600, ttk::Theme::fontSmall);
+        const BLFont &small = canvas().type().at(400, ttk::Theme::fontTiny);
+        double x = dock().box().x + 6.0;
 
         for (size_t at = 0;; ++at) {
-            const double wide = std::min(240.0, canvas().type().width(face, titles[at]) + 74.0);
+            const std::string &key = runs.docked[at];
+            const State::RunState state = rig().runs().lastOf(key);
+            const char *word = state == State::RunState::Failed      ? "failed"
+                               : state == State::RunState::Launching ? "starting"
+                                                                     : "closed";
+            const double wide =
+                    41.0 + canvas().type().width(bold, rig().runs().titleOf(key)) + canvas().type().width(small, word);
 
             if (at == index) {
-                return BLRect{x, top(), wide, STRIP};
+                return BLRect{x, middle() - 15.0, wide, 30.0};
             }
 
-            x += wide + 8.0;
+            x += wide + 24.0 + 3.0 + 8.0;
         }
     }
 
-    static BLPoint cross(const BLRect &tab) { return BLPoint{tab.x + tab.w - 27.0 + 11.0, tab.y + (STRIP / 2.0)}; }
+    static BLPoint cross(const BLRect &tab) { return BLPoint{tab.x + tab.w + 12.0, tab.y + 15.0}; }
 
-    void clickTab(const BLRect &tab) { parts::click(rig().ui(), tab.x + 30.0, tab.y + (STRIP / 2.0)); }
+    void clickTab(const BLRect &tab) { parts::click(rig().ui(), tab.x + 20.0, tab.y + 15.0); }
 
     void clickCross(const BLRect &tab) {
         const BLPoint at = cross(tab);
@@ -94,9 +113,9 @@ protected:
         rig().turn();
     }
 
-    // The state dot, 11 in from the tab's left edge.
+    // The state dot, 10 in from the left edge of the tab.
     int dot(const BLRect &tab, const BLRgba32 tone) {
-        const BLRectI around{static_cast<int>(tab.x) + 12, static_cast<int>(tab.y + (STRIP / 2.0)) - 2, 5, 5};
+        const BLRectI around{static_cast<int>(tab.x) + 11, static_cast<int>(tab.y + 15.0) - 2, 5, 5};
 
         return parts::count_near(canvas(), around, tone, 40);
     }
@@ -110,16 +129,109 @@ protected:
     }
 };
 
+class CommandTabTest : public LogDockTest {
+protected:
+    void SetUp() override {
+        LogDockTest::SetUp();
+
+        parts::install(rig(), parts::onEngine("gzdoom"));
+        rig().go(State::Page::Profile);
+        rig().turn();
+    }
+
+    void clickCommand() {
+        parts::click(rig().ui(), dock().box().x + 40.0, middle());
+        rig().turn();
+    }
+
+    components::CommandPanel &panel() { return *parts::find<components::CommandPanel>(&dock()); }
+};
+
+TEST_F(CommandTabTest, TheProfilePageShowsTheStripWithNoRun) {
+    EXPECT_TRUE(dock().visible());
+    EXPECT_DOUBLE_EQ(wanted(TALL), STRIP);
+    EXPECT_FALSE(panel().visible());
+}
+
+TEST_F(CommandTabTest, TheTabOpensAndFoldsTheCommand) {
+    clickCommand();
+
+    EXPECT_TRUE(panel().visible());
+    EXPECT_DOUBLE_EQ(wanted(TALL), STRIP + PANEL);
+
+    clickCommand();
+
+    EXPECT_FALSE(panel().visible());
+}
+
+TEST_F(CommandTabTest, ALogTakesThePanelFromTheCommand) {
+    clickCommand();
+    refused("game:Doom", "Doom");
+
+    EXPECT_FALSE(panel().visible());
+    EXPECT_EQ(State::get().runs.showing, "game:Doom");
+}
+
+TEST_F(CommandTabTest, OtherPagesShowOnlyTheRuns) {
+    clickCommand();
+    rig().go(State::Page::Library);
+    rig().turn();
+
+    EXPECT_FALSE(dock().visible());
+
+    refused("game:Doom", "Doom");
+
+    EXPECT_TRUE(dock().visible());
+    EXPECT_FALSE(panel().visible());
+}
+
+TEST_F(CommandTabTest, ClickingThePreviewOpensTheCommand) {
+    parts::click(rig().ui(), dock().box().x + 300.0, middle());
+    rig().turn();
+
+    EXPECT_TRUE(panel().visible());
+}
+
+TEST_F(CommandTabTest, RunsGetARowUnderTheCommand) {
+    refused("game:Doom", "Doom");
+    rig().runs().hide();
+    rig().turn();
+
+    EXPECT_DOUBLE_EQ(dock().box().h, STRIP + 36.0);
+
+    parts::click(rig().ui(), dock().box().x + 20.0, dock().box().y + STRIP + 15.0);
+    rig().turn();
+
+    EXPECT_EQ(State::get().runs.showing, "game:Doom");
+}
+
+TEST_F(CommandTabTest, APanelTakesAShareOfTheWindowWithAFloor) {
+    clickCommand();
+
+    EXPECT_DOUBLE_EQ(wanted(900.0), STRIP + 270.0);
+    EXPECT_DOUBLE_EQ(wanted(600.0), STRIP + 240.0);
+}
+
+TEST_F(CommandTabTest, ANewCommandRepaintsThePreviewLikeAFullFrame) {
+    canvas().full();
+    rig().config().profile().setExtra("-fast");
+    rig().turn();
+
+    const parts::Ink off = parts::mismatch(canvas());
+
+    EXPECT_EQ(off.pixels, 0U) << off;
+}
+
 TEST_F(LogDockTest, IsHiddenAndTakesNoRoomWhileNothingIsDocked) {
     EXPECT_FALSE(dock().visible());
-    EXPECT_DOUBLE_EQ(dock().wanted(), 0.0);
+    EXPECT_DOUBLE_EQ(wanted(TALL), 0.0);
 }
 
 TEST_F(LogDockTest, AShownRunOpensThePanelOverItsTab) {
     refused("game:Doom", "Doom");
 
     EXPECT_TRUE(dock().visible());
-    EXPECT_DOUBLE_EQ(dock().wanted(), STRIP + PANEL + 8.0);
+    EXPECT_DOUBLE_EQ(wanted(TALL), STRIP + PANEL);
 }
 
 TEST_F(LogDockTest, FoldingKeepsTheTabAndDropsThePanel) {
@@ -128,30 +240,40 @@ TEST_F(LogDockTest, FoldingKeepsTheTabAndDropsThePanel) {
     rig().turn();
 
     EXPECT_TRUE(dock().visible());
-    EXPECT_DOUBLE_EQ(dock().wanted(), STRIP);
+    EXPECT_DOUBLE_EQ(wanted(TALL), STRIP);
 }
 
-TEST_F(LogDockTest, TheCopyAndFoldButtonsShowOnlyWithThePanel) {
+TEST_F(LogDockTest, TheCopyButtonShowsOnlyWithALog) {
     refused("game:Doom", "Doom");
 
     EXPECT_TRUE(copy().visible());
-    EXPECT_TRUE(fold().visible());
 
     rig().runs().hide();
     rig().turn();
 
     EXPECT_FALSE(copy().visible());
-    EXPECT_FALSE(fold().visible());
 }
 
-TEST_F(LogDockTest, TheButtonsSitInThePanelsTopRightCorner) {
+TEST_F(LogDockTest, TheFoldButtonEndsTheStripAndCopySitsOverTheOutput) {
     refused("game:Doom", "Doom");
 
     const BLRect &box = dock().box();
 
-    EXPECT_DOUBLE_EQ(fold().box().x, box.x + box.w - 12.0 - 26.0);
-    EXPECT_DOUBLE_EQ(fold().box().y, box.y + 12.0);
-    EXPECT_DOUBLE_EQ(copy().box().x + copy().box().w + 1.0, fold().box().x);
+    EXPECT_DOUBLE_EQ(fold().box().x + fold().box().w, box.x + box.w - 6.0);
+    EXPECT_DOUBLE_EQ(fold().box().y, middle() - 15.0);
+    EXPECT_DOUBLE_EQ(copy().box().x + copy().box().w, box.x + box.w - 14.0);
+    EXPECT_GT(copy().box().y, box.y + STRIP);
+}
+
+TEST_F(LogDockTest, TheFoldButtonOpensTheFirstRunWhenFolded) {
+    refused("game:Doom", "Doom");
+    refused("game:Heretic", "Heretic");
+    rig().runs().hide();
+    rig().turn();
+    parts::click(rig().ui(), fold());
+    rig().turn();
+
+    EXPECT_EQ(State::get().runs.showing, "game:Doom");
 }
 
 TEST_F(LogDockTest, TheViewHoldsTheShownRunsLines) {
@@ -249,21 +371,21 @@ TEST_F(LogDockTest, TheFoldButtonFoldsTheLog) {
     rig().turn();
 
     EXPECT_TRUE(State::get().runs.showing.empty());
-    EXPECT_DOUBLE_EQ(dock().wanted(), STRIP);
+    EXPECT_DOUBLE_EQ(wanted(TALL), STRIP);
 }
 
 TEST_F(LogDockTest, ClickingAFoldedTabShowsItsLog) {
     refused("game:Doom", "Doom");
     rig().runs().hide();
     rig().turn();
-    clickTab(tab(0, {"Doom"}));
+    clickTab(tab(0));
 
     EXPECT_EQ(State::get().runs.showing, "game:Doom");
 }
 
 TEST_F(LogDockTest, ClickingTheShownTabFoldsIt) {
     refused("game:Doom", "Doom");
-    clickTab(tab(0, {"Doom"}));
+    clickTab(tab(0));
 
     EXPECT_TRUE(State::get().runs.showing.empty());
 }
@@ -274,32 +396,37 @@ TEST_F(LogDockTest, TabsAreLaidAlongTheBottomInTheOrderTheyDocked) {
     rig().runs().hide();
     rig().turn();
 
-    clickTab(tab(1, {"Doom", "Heretic"}));
+    clickTab(tab(1));
 
     EXPECT_EQ(State::get().runs.showing, "game:Heretic");
 
     rig().turn();
-    clickTab(tab(0, {"Doom", "Heretic"}));
+    clickTab(tab(0));
 
     EXPECT_EQ(State::get().runs.showing, "game:Doom");
 }
 
-TEST_F(LogDockTest, ALongTitleMakesATabNoWiderThan240) {
-    const std::string title(120, 'W');
+TEST_F(LogDockTest, RunsThatDoNotFitWrapOntoMoreRows) {
+    for (const char *each : {"a", "b", "c", "d", "e", "f"}) {
+        refused(std::string("game:") + each, std::string(30, 'W'));
+    }
 
-    refused("game:Long", title);
-    refused("game:Doom", "Doom");
     rig().runs().hide();
     rig().turn();
 
-    parts::click(rig().ui(), dock().box().x + 240.0 + 8.0 + 30.0, top() + (STRIP / 2.0));
+    const double tall = dock().box().h;
 
-    EXPECT_EQ(State::get().runs.showing, "game:Doom");
+    EXPECT_GT(tall, STRIP);
+    EXPECT_DOUBLE_EQ(std::fmod(tall - STRIP, 36.0), 0.0) << "each row is a tab and a gap tall";
+
+    parts::click(rig().ui(), dock().box().x + 20.0, dock().box().y + tall - 21.0);
+
+    EXPECT_FALSE(State::get().runs.showing.empty()) << "a tab on the last row answers a click";
 }
 
 TEST_F(LogDockTest, TheCrossClosesARunThatHasEnded) {
     refused("game:Doom", "Doom");
-    clickCross(tab(0, {"Doom"}));
+    clickCross(tab(0));
 
     EXPECT_TRUE(rig().asks.empty());
     EXPECT_TRUE(State::get().runs.docked.empty());
@@ -308,18 +435,18 @@ TEST_F(LogDockTest, TheCrossClosesARunThatHasEnded) {
 
 TEST_F(LogDockTest, TheCrossAsksBeforeStoppingARunStillGoing) {
     running("game:Doom", "Doom");
-    clickCross(tab(0, {"Doom"}));
+    clickCross(tab(0));
 
     ASSERT_EQ(rig().asks.size(), 1U);
-    EXPECT_EQ(rig().asks.front().title, "Stop Doom?");
-    EXPECT_EQ(rig().asks.front().accept, "Stop it");
+    EXPECT_EQ(rig().asks.front().title, "Quit Doom?");
+    EXPECT_EQ(rig().asks.front().accept, "Quit");
     EXPECT_TRUE(rig().asks.front().danger);
     EXPECT_EQ(rig().runs().stateOf("game:Doom"), State::RunState::Launching);
 }
 
 TEST_F(LogDockTest, AcceptingTheAskStopsTheRun) {
     running("game:Doom", "Doom");
-    clickCross(tab(0, {"Doom"}));
+    clickCross(tab(0));
 
     ASSERT_EQ(rig().asks.size(), 1U);
 
@@ -332,7 +459,7 @@ TEST_F(LogDockTest, TheCrossOnAStoppingRunForcesWithoutAsking) {
     running("game:Doom", "Doom");
     rig().runs().close("game:Doom");
     rig().turn();
-    clickCross(tab(0, {"Doom"}));
+    clickCross(tab(0));
 
     EXPECT_TRUE(rig().asks.empty());
 }
@@ -342,8 +469,8 @@ TEST_F(LogDockTest, OnlyTheStripTakesAPress) {
 
     const BLRect &box = dock().box();
 
-    EXPECT_FALSE(dock().press(ttk::Pointer{.x = box.x + 100.0, .y = box.y + 100.0}));
-    EXPECT_TRUE(dock().press(ttk::Pointer{.x = box.x + 100.0, .y = top() + 10.0}));
+    EXPECT_FALSE(dock().press(ttk::Pointer{.x = box.x + 100.0, .y = box.y + STRIP + 100.0}));
+    EXPECT_TRUE(dock().press(ttk::Pointer{.x = box.x + 100.0, .y = box.y + 10.0}));
 }
 
 TEST_F(LogDockTest, IsNoTabStop) {
@@ -356,15 +483,15 @@ TEST_F(LogDockTest, ARunThatWouldNotStartHasADangerDot) {
     refused("game:Doom", "Doom");
     canvas().full();
 
-    EXPECT_GT(dot(tab(0, {"Doom"}), ttk::Theme::palette().danger), 0);
+    EXPECT_GT(dot(tab(0), ttk::Theme::palette().danger), 0);
 }
 
 TEST_F(LogDockTest, ARunLaunchingHasAnAccentDot) {
     running("game:Doom", "Doom");
     canvas().full();
 
-    EXPECT_GT(dot(tab(0, {"Doom"}), ttk::Theme::palette().accent), 0);
-    EXPECT_EQ(dot(tab(0, {"Doom"}), ttk::Theme::palette().danger), 0);
+    EXPECT_GT(dot(tab(0), ttk::Theme::palette().accent), 0);
+    EXPECT_EQ(dot(tab(0), ttk::Theme::palette().danger), 0);
 }
 
 TEST_F(LogDockTest, ADotThatChangesRepaintsLikeAFullFrame) {
@@ -384,10 +511,10 @@ TEST_F(LogDockTest, HoveringATabAndItsCrossRepaintsLikeAFullFrame) {
     rig().turn();
     canvas().full();
 
-    const BLRect first = tab(0, {"Doom"});
+    const BLRect first = tab(0);
     const BLPoint shut = cross(first);
 
-    rig().ui().motion(first.x + 30.0, first.y + 10.0);
+    rig().ui().motion(first.x + 20.0, first.y + 10.0);
     canvas().frame();
     rig().ui().motion(shut.x, shut.y);
     canvas().frame();
@@ -401,7 +528,7 @@ TEST_F(LogDockTest, HoveringTheCrossTurnsItToDanger) {
     refused("game:Doom", "Doom");
     canvas().full();
 
-    const BLPoint shut = cross(tab(0, {"Doom"}));
+    const BLPoint shut = cross(tab(0));
     const BLRectI around{static_cast<int>(shut.x) - 6, static_cast<int>(shut.y) - 6, 12, 12};
 
     EXPECT_EQ(parts::count_near(canvas(), around, ttk::Theme::palette().danger, 60), 0);

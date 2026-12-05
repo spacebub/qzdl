@@ -206,6 +206,16 @@ bool ProfileBridge::launchable() {
     return cfg().commandTrouble.empty() && (cfg().commandOverride || !cfg().engine.empty());
 }
 
+std::string ProfileBridge::commandShown() {
+    // clang-format off
+    return !cfg().commandTrouble.empty() ? cfg().commandTrouble
+           : !cfg().commandLine.empty()  ? cfg().commandLine
+           : cfg().dosPort && cfg().dosbox.empty() && cfg().systemDosbox.empty()
+               ? "A DOS source port, and no DOSBox to run it in. Set one in Settings."
+               : "Nothing to run yet.";
+    // clang-format on
+}
+
 void ProfileBridge::pushCards() const {
     std::vector<State::ProfileCard> cards;
     Groups::Layout layout;

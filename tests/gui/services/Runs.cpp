@@ -402,6 +402,51 @@ TEST_F(RunsTest, AnEndedRunKeepsItsTab) {
     EXPECT_EQ(State::get().runs.docked, (Keys{KEY}));
 }
 
+TEST_F(RunsTest, OnlyTheLatestEndedRunKeepsItsTab) {
+    began(launch({}, false), "a");
+
+    ASSERT_TRUE(settles("a"));
+
+    began(launch({}, false), "b");
+
+    ASSERT_TRUE(settles("b"));
+
+    EXPECT_EQ(State::get().runs.docked, (Keys{"b"}));
+}
+
+TEST_F(RunsTest, AnEndedRunLeavesRunningTabsAndOnesOpenedByHand) {
+    runs->refused("shown", "Doom", "why");
+    runs->show("shown");
+    began(waiting(false), "going");
+    began(launch({}, false), "a");
+
+    ASSERT_TRUE(settles("a"));
+
+    EXPECT_EQ(State::get().runs.docked, (Keys{"shown", "going", "a"}));
+}
+
+TEST_F(RunsTest, AnEndedRunLeavesTheShownLog) {
+    began(launch({}, false), "a");
+
+    ASSERT_TRUE(settles("a"));
+
+    runs->show("a");
+    began(launch({}, false), "b");
+
+    ASSERT_TRUE(settles("b"));
+
+    EXPECT_EQ(State::get().runs.docked, (Keys{"a", "b"}));
+}
+
+TEST_F(RunsTest, AnEndedRunSaysWhenItClosed) {
+    began(launch({}, false));
+
+    ASSERT_TRUE(settles());
+
+    EXPECT_TRUE(runs->sinceOf(KEY).starts_with("Closed at "));
+    EXPECT_EQ(runs->lastOf(KEY), State::RunState::Closed);
+}
+
 TEST_F(RunsTest, CloseAsksTheRunToStop) {
     began(waiting(true));
     runs->show(KEY);

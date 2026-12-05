@@ -102,7 +102,7 @@ profile its own folder.
 
 ![The file browser](assets/screenshots/file-browser.png)
 
-The filter narrows the list by name. New picks go after the last pick and join
+Search narrows the list by name. New picks go after the last pick and join
 its group.
 
 ![Picks from a filtered list](assets/screenshots/file-browser-filter.png)
@@ -128,15 +128,16 @@ The left part of the extra arguments field takes a prefix: a program the launch
 runs behind, such as `mangohud` or `gamemoderun`. For a DOS port it runs in
 front of DOSBox. A custom command takes no prefix, so write it into the command.
 
-**Environment** in the Command line header sets variables for every launch of
-the profile, a custom command included. A value wrapped in one pair of quotes is
-set without them, so `"BAR BAZ"` sets `BAR BAZ`. Any other value is set exactly
-as typed. The command line under the panel shows what the launch runs.
+The **Command line** tab at the bottom of the profile page holds both. Its
+**Environment** link sets variables for every launch of the profile, a custom
+command included. A value wrapped in one pair of quotes is set without them, so
+`"BAR BAZ"` sets `BAR BAZ`. Any other value is set exactly as typed. The tab
+shows what the launch runs, and a tab for each game you run shows its output.
 
 ## Custom launch commands
 
 The profile page builds the command line. If the page cannot describe the
-launch you want, turn on **Override** under Command line and write the command
+launch you want, turn on **Override** in the Command line tab and write the command
 yourself. These words stand for
 what the page already knows, so no path needs typing or upkeep:
 

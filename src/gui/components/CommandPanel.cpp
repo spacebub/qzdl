@@ -24,13 +24,12 @@
 #include "ttk/draw/Typeface.h"
 #include "ttk/toolkit/Root.h"
 #include "ttk/toolkit/layout/Box.h"
-#include "ttk/toolkit/layout/Spacer.h"
+#include "ttk/toolkit/layout/Panel.h"
 #include "ttk/util/Clipboard.h"
 
 #include "core/launch/Command.h"
 #include "core/launch/Dos.h"
 #include "gui/components/CommandPanel.h"
-#include "gui/components/Parts.h"
 #include "gui/components/TokenChips.h"
 #include "gui/model/ProfileBridge.h"
 #include "gui/state/State.h"
@@ -39,27 +38,30 @@ using namespace ttk;
 
 namespace components {
 
-CommandPanel::CommandPanel(Reach *reach) : _reach(reach) {
-    Box *line = append(Box::column());
+CommandPanel::CommandPanel(Reach *reach) : Box(Flow::Column), _reach(reach) {
+    spacing(12.0);
 
-    line->pad(16.0)->spacing(12.0);
+    Box *head = append(Box::row());
 
-    Box *head = line->append(Box::row());
+    head->spacing(20.0)->cross(Box::Place::End);
 
-    head->spacing(12.0)->cross(Box::Place::Centre);
-    head->fixedHeight = Theme::control;
+    Box *line = head->append(Box::column());
 
-    panelTitle(head, "Command line");
+    line->stretch = 1.0;
+    line->spacing(12.0);
 
-    _budget = head->append(std::make_unique<Chip>("",
+    Box *side = head->append(Box::row());
+
+    side->fixedHeight = Theme::control;
+    side->spacing(20.0)->cross(Box::Place::Centre);
+
+    _budget = side->append(std::make_unique<Chip>("",
                                                   "DOSBox runs only the first eleven "
                                                   "commands it is given with -c and silently drops the rest."));
 
     _budget->plain();
 
-    head->append(std::make_unique<Spacer>());
-
-    _environment = head->append(std::make_unique<Label>("Environment"));
+    _environment = side->append(std::make_unique<Label>("Environment"));
     _environment->tone(&Theme::Palette::muted);
     _environment->hint = "Set variables for every launch of this profile";
     _environment->on_click([this] {
@@ -68,7 +70,7 @@ CommandPanel::CommandPanel(Reach *reach) : _reach(reach) {
         });
     });
 
-    _override = head->append(std::make_unique<Toggle>(
+    _override = side->append(std::make_unique<Toggle>(
             "Override", [this](const bool on) { _reach->config.profile().setCommandOverride(on); }));
 
     _override->hint = "Use a custom command instead of the generated one";
@@ -84,11 +86,12 @@ CommandPanel::CommandPanel(Reach *reach) : _reach(reach) {
     _command->placeholder(Command::example())->mono();
     _command->icon(Glyphs::Glyph::Edit, "Edit", [this] { _reach->editCommand(); });
 
-    _tokens = line->append(std::make_unique<TokenChips>());
+    _tokens = append(std::make_unique<TokenChips>());
 
-    Panel *resolved = line->append(std::make_unique<Panel>());
+    Panel *resolved = append(std::make_unique<Panel>());
 
     resolved->inset = true;
+    resolved->stretch = 1.0;
     resolved->hoverable = true;
 
     Box *inside = resolved->append(Box::row());
@@ -144,14 +147,7 @@ void CommandPanel::sync() const {
         _command->set_text(cfg.command);
     }
 
-    // clang-format off
-    _resolved->set_text(!cfg.commandTrouble.empty()  ? cfg.commandTrouble
-                       : !cfg.commandLine.empty()   ? cfg.commandLine
-                       : cfg.dosPort && cfg.dosbox.empty() && cfg.systemDosbox.empty()
-                           ? "A DOS source port, and no DOSBox to run it in. Set one in "
-                             "Settings."
-                           : "Nothing to run yet.");
-    // clang-format on
+    _resolved->set_text(ProfileBridge::commandShown());
 
     // clang-format off
     _resolved->tone(!cfg.commandTrouble.empty()  ? &Theme::Palette::danger

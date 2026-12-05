@@ -24,7 +24,7 @@
 namespace components {
 
 // The window layout: the bar across the top, the page centred under it,
-// and the run dock along the bottom when anything is docked.
+// and the dock along the bottom on the profile page or while runs have tabs.
 class Frame : public ttk::Widget {
 public:
     Frame(TitleBar *bar, Widget *pages, LogDock *dock) : _bar(bar), _pages(pages), _dock(dock) {}

@@ -496,7 +496,7 @@ BrowserBand::BrowserBand(Reach *reach) : _reach(reach) {
 
     _filter = append(std::make_unique<Field>(
             "", [reach](const std::string &value) { reach->config.browser().setFilter(value); }));
-    _filter->compact()->leading_glyph(Glyphs::Glyph::Search)->placeholder("Filter");
+    _filter->compact()->leading_glyph(Glyphs::Glyph::Search)->placeholder("Search");
 
     _rows = append(std::make_unique<BrowserRows>(reach));
 }

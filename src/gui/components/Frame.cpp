@@ -39,14 +39,19 @@ void Frame::arrange(Typeface &type) {
 
     _bar->place(BLRect{_box.x, _box.y, width, Theme::barHeight}, type);
 
-    const double dock = _dock->wanted();
     const double page = std::min(width - (Theme::pageMargin * 2.0), PAGE_WIDTH);
+    const double dock = _dock->wanted(type, page - (Theme::bleed * 2.0), height);
     const double top = _box.y + Theme::barHeight + Theme::pageTop;
     const double room = _box.y + height - top - (dock > 0.0 ? dock + 20.0 : Theme::pageMargin);
 
     _pages->place(BLRect{_box.x + ((width - page) / 2.0), top, page, std::max(0.0, room)}, type);
 
-    _dock->place(BLRect{_box.x + ((width - page) / 2.0), _box.y + height - dock - 12.0, page, dock}, type);
+    // As wide as the content of the page, which sits in from its edges.
+    _dock->place(BLRect{_box.x + ((width - page) / 2.0) + Theme::bleed,
+                        _box.y + height - dock - 12.0,
+                        page - (Theme::bleed * 2.0),
+                        dock},
+                 type);
 }
 
 }

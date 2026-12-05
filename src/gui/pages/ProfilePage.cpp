@@ -15,6 +15,8 @@
  * along with this program. If not, see <http://www.gnu.org/licenses/>.
  */
 
+#include <algorithm>
+#include <cmath>
 #include <string>
 
 #include "ttk/draw/Glyphs.h"
@@ -31,6 +33,15 @@
 using namespace ttk;
 
 namespace pages {
+
+namespace {
+
+constexpr double ADDONS_FLOOR = 340.0;
+
+// The share of the page the add-ons take, so the sections under them peek in.
+constexpr double ADDONS_SHARE = 0.75;
+
+}
 
 ProfilePage::ProfilePage(Reach *reach) : _reach(reach) {
     Box *column = append(Box::column());
@@ -50,10 +61,8 @@ ProfilePage::ProfilePage(Reach *reach) : _reach(reach) {
 
     Box *top = body->append(Box::row());
 
+    _top = top;
     top->spacing(16.0);
-
-    // A floor, not a ceiling: the row grows with whatever The run holds.
-    top->minHeight = 340.0;
 
     _addons = top->append(std::make_unique<components::AddonsPanel>(reach));
     _addons->stretch = 1.0;
@@ -71,7 +80,6 @@ ProfilePage::ProfilePage(Reach *reach) : _reach(reach) {
     }));
     _saves = body->append(std::make_unique<components::SavesPanel>(reach));
     _net = body->append(std::make_unique<components::NetPanel>(reach));
-    _command = body->append(std::make_unique<components::CommandPanel>(reach));
 
     // --- no profiles ---
 
@@ -131,6 +139,9 @@ ProfilePage::ProfilePage(Reach *reach) : _reach(reach) {
 }
 
 void ProfilePage::arrange(Typeface &type) {
+    // A floor, not a ceiling: the row grows with whatever The run holds.
+    _top->minHeight = std::max(ADDONS_FLOOR, std::floor((_box.h - _head->natural_height(type, _box.w)) * ADDONS_SHARE));
+
     // Add-ons floor, gap, and the run panel: under this the page is cut, not squeezed.
     _addons->minWidth = _addons->least(type);
     _body->minWidth = _addons->minWidth + 16.0 + components::RunPanel::WIDTH + (Theme::bleed * 2.0);
@@ -156,7 +167,6 @@ void ProfilePage::sync() const {
     _replay->sync();
     _saves->sync();
     _net->sync();
-    _command->sync();
 }
 
 }

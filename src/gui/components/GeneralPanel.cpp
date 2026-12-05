@@ -40,43 +40,57 @@ namespace components {
 
 using Dialect::Feature;
 
+namespace {
+
+// The width of the caption column, which lines the controls up under each other.
+constexpr double CAPTION = 132.0;
+
+}
+
 GeneralPanel::GeneralPanel(Reach *reach)
     : CollapsiblePanel("General", [reach](const bool open) { reach->config.panels().setGeneralOpen(open); }),
       _reach(reach) {
     Box *body = CollapsiblePanel::body();
 
-    body->append(std::make_unique<Rule>());
-
-    const auto group = [body](const char *caption) {
+    // A line of the form under a rule: the caption in a column of its own, then the controls.
+    const auto line = [body](const char *caption, const double tall) {
         Box *made = body->append(Box::column());
 
-        made->spacing(6.0)->cross(Box::Place::Start);
-        made->append(std::make_unique<Label>(caption))->section();
+        made->spacing(12.0);
+        made->append(std::make_unique<Rule>());
+
+        Box *row = made->append(Box::row());
+
+        row->fixedHeight = tall;
+        row->spacing(24.0)->cross(Box::Place::Centre);
+
+        Label *named = row->append(std::make_unique<Label>(caption));
+
+        named->section();
+        named->fixedWidth = CAPTION;
 
         return made;
     };
 
-    const auto toggles = [this](Box *into, const Options::Group shown) {
-        Box *row = into->append(Box::row());
+    const auto controls = [](const Box *of) { return static_cast<Box *>(of->children().back().get()); };
 
-        row->spacing(16.0);
-
+    const auto toggles = [this, &controls](const Box *into, const Options::Group shown) {
         for (std::size_t at = 0; at < Options::ALL.size(); ++at) {
             if (Options::ALL[at].group == shown) {
-                _toggles[at] = row->append(optionToggle(_reach->config, Options::ALL[at]));
+                _toggles[at] = controls(into)->append(optionToggle(_reach->config, Options::ALL[at]));
             }
         }
     };
 
-    _files = group("Files");
+    _files = line("Files", Theme::controlSmall);
     toggles(_files, Options::Group::files);
 
-    _sound = group("Sound");
+    _sound = line("Sound", Theme::controlSmall);
     toggles(_sound, Options::Group::sound);
 
-    _display = group("Display");
+    _display = line("Display", Theme::control);
 
-    _mode = _display->append(std::make_unique<MultistateSwitch>(
+    _mode = controls(_display)->append(std::make_unique<MultistateSwitch>(
             [this](const int value) { _reach->config.profile().setDisplay(static_cast<Display>(value)); }));
 
     _mode->set_options({
@@ -85,9 +99,11 @@ GeneralPanel::GeneralPanel(Reach *reach)
             {.value = static_cast<int>(Display::Fullscreen), .label = "Fullscreen"},
     });
 
-    _screenshots = group("Screenshots");
+    _screenshots = line("Screenshots", Theme::control);
 
-    _shots = _screenshots->append(std::make_unique<MultistateSwitch>([this](const int value) {
+    Box *shots = controls(_screenshots);
+
+    _shots = shots->append(std::make_unique<MultistateSwitch>([this](const int value) {
         const auto picked = static_cast<Screenshots>(value);
 
         _reach->config.profile().setScreenshots(picked);
@@ -104,8 +120,10 @@ GeneralPanel::GeneralPanel(Reach *reach)
             {.value = static_cast<int>(Screenshots::Custom), .label = "Custom"},
     });
 
-    _where = _screenshots->append(std::make_unique<Fact>("Directory", ""));
-    _where->path()->on_click("Show in file explorer", [] {
+    _where = shots->append(std::make_unique<Label>());
+    // The path and the field take what the row has left, so a short row shortens them, not the caption.
+    _where->stretch = 1.0;
+    _where->path()->on_click([] {
         const std::string &folder = State::get().cfg.screenshotPath;
         std::error_code made;
 
@@ -116,14 +134,15 @@ GeneralPanel::GeneralPanel(Reach *reach)
         std::filesystem::create_directories(std::filesystem::path(folder), made);
         Desktop::open(folder);
     });
+    _where->hint = "Show in file explorer";
 
-    _folder = _screenshots->append(std::make_unique<Field>(
-            "Directory", [this](const std::string &value) { _reach->config.profile().setScreenshotFolder(value); }));
+    _folder = shots->append(std::make_unique<Field>(
+            "", [this](const std::string &value) { _reach->config.profile().setScreenshotFolder(value); }));
 
     _folder->placeholder("No folder picked yet, so the port picks one")->mono();
     _folder->icon(Glyphs::Glyph::Folder, "Browse", [this] { pickFolder(); });
     _folder->minWidth = 0.0;
-    _folder->fixedWidth = 520.0;
+    _folder->stretch = 1.0;
 }
 
 void GeneralPanel::pickFolder() const {
@@ -151,11 +170,6 @@ void GeneralPanel::sync() {
     const bool sound = offers(Options::Group::sound);
 
     set_visible(files || sound || features.has(Feature::fullscreen) || features.has(Feature::shotdir));
-
-    if (!visible()) {
-        return;
-    }
-
     set_open(cfg.generalOpen);
 
     _files->set_visible(files);
@@ -179,7 +193,7 @@ void GeneralPanel::sync() {
 
     // The port keeps its own under Port, so there is no directory to show.
     _where->set_visible(cfg.screenshots == Screenshots::Profile);
-    _where->set_value(cfg.screenshotPath);
+    _where->set_text(cfg.screenshotPath);
     _folder->set_visible(cfg.screenshots == Screenshots::Custom);
 
     if (_folder->text() != cfg.screenshotFolder) {

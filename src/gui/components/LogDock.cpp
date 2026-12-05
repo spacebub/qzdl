@@ -16,6 +16,7 @@
  */
 
 #include <algorithm>
+#include <cmath>
 #include <utility>
 
 #include "ttk/draw/Glyphs.h"
@@ -26,14 +27,30 @@
 #include "ttk/util/Clipboard.h"
 
 #include "gui/components/LogDock.h"
+#include "gui/model/ProfileBridge.h"
 #include "gui/state/State.h"
 
 using namespace ttk;
 
 namespace {
 
-constexpr double STRIP = 34.0;
+constexpr double PAD = 6.0;
+constexpr double GAP = 4.0;
+constexpr double TAB = 30.0;
+constexpr double BUTTON = 30.0;
+constexpr double SHUT = 24.0;
+
+// A run tab is a chip that holds its close button, a little in from its right edge.
+constexpr double CHIP_END = 3.0;
+constexpr double CHIP_GAP = 8.0;
+
+// The open panel takes this share of the window, from FLOOR up to PANEL.
+constexpr double FLOOR = 240.0;
 constexpr double PANEL = 300.0;
+constexpr double SHARE = 0.3;
+
+// The shortest a run name is cut to when it is wider than a row.
+constexpr double NAME = 40.0;
 
 BLRgba32 dotTone(const State::RunState status) {
     const Theme::Palette &palette = Theme::palette();
@@ -53,6 +70,28 @@ BLRgba32 dotTone(const State::RunState status) {
     return palette.faint;
 }
 
+const char *wordOf(const State::RunState status) {
+    switch (status) {
+        case State::RunState::Launching:
+            return "starting";
+        case State::RunState::Running:
+            return "running";
+        case State::RunState::Stopping:
+            return "stopping";
+        case State::RunState::Failed:
+            return "failed";
+        case State::RunState::Closed:
+        case State::RunState::None:
+            break;
+    }
+
+    return "closed";
+}
+
+bool inside(const BLRect &box, const double x, const double y) {
+    return x >= box.x && x < box.x + box.w && y >= box.y && y < box.y + box.h;
+}
+
 }
 
 namespace components {
@@ -62,14 +101,31 @@ LogDock::LogDock(Reach *reach) : _reach(reach) {
 
     set_visible(false);
 
+    _commandPanel = append(std::make_unique<CommandPanel>(reach));
+
+    _preview = append(std::make_unique<GlyphButton>(Glyphs::Glyph::Copy, [this] {
+        Clipboard::write(State::get().cfg.commandLine);
+        _reach->notify.success("The command line is on the clipboard.");
+    }));
+    _preview->size(26.0)->tooltip("Copy the command line");
+
+    _fold = append(std::make_unique<GlyphButton>(Glyphs::Glyph::Chevron, [this] {
+        if (opened()) {
+            openCommand(false);
+            _reach->runs.hide();
+        } else if (_onProfile) {
+            openCommand(true);
+        } else if (!_tabs.empty()) {
+            _reach->runs.show(_tabs.front().key);
+        }
+    }));
+    _fold->size(BUTTON);
+
     _copy = append(std::make_unique<GlyphButton>(Glyphs::Glyph::Copy, [this] {
         Clipboard::write(_reach->runs.text());
         _reach->notify.success("The output is on the clipboard.");
     }));
-    _copy->size(26.0)->tooltip("Copy all of it");
-
-    _fold = append(std::make_unique<GlyphButton>(Glyphs::Glyph::Down, [this] { _reach->runs.hide(); }));
-    _fold->size(26.0)->tooltip("Fold it away");
+    _copy->size(BUTTON)->tooltip("Copy all of it");
 
     _scroll = append(std::make_unique<Scroll>());
 
@@ -83,23 +139,47 @@ LogDock::LogDock(Reach *reach) : _reach(reach) {
     });
 }
 
-double LogDock::wanted() const {
-    if (_tabs.empty()) {
+double LogDock::wanted(Typeface &type, const double wide, const double tall) {
+    if (!visible()) {
         return 0.0;
     }
 
-    return STRIP + (_open.empty() ? 0.0 : PANEL + 8.0);
+    // Laid out where the bar is, so a call outside the frame layout leaves the tabs where they are drawn.
+    const double strip = layStrip(type, BLRect{_box.x, _box.y, wide, 0.0});
+
+    return strip + (opened() ? std::clamp(std::round(tall * SHARE), FLOOR, PANEL) : 0.0);
+}
+
+void LogDock::openCommand(const bool open) {
+    if (open == _commandOpen) {
+        return;
+    }
+
+    _commandOpen = open;
+
+    if (open) {
+        _reach->runs.hide();
+    }
+
+    _reach->touch();
 }
 
 void LogDock::sync() {
     const State::RunsState &runs = State::get().runs;
 
-    // Only what changes the layout is in the mark, the label included since the
-    // tab is measured from it. A new line or state repaints without a relayout.
-    std::string mark = runs.showing;
+    _onProfile = State::get().sys.page == State::Page::Profile && State::get().cfg.profileIndex >= 0;
+
+    // A log opened anywhere takes the panel, and only the profile page has the command.
+    if (!runs.showing.empty() || !_onProfile) {
+        _commandOpen = false;
+    }
+
+    // Only what changes the layout is in the mark: a tab is measured from its name and its word.
+    std::string mark = std::to_string(static_cast<int>(_onProfile)) + std::to_string(static_cast<int>(_commandOpen))
+                       + runs.showing;
 
     for (const std::string &key : runs.docked) {
-        mark += '\n' + key + '\t' + _reach->runs.titleOf(key);
+        mark += '\n' + key + '\t' + _reach->runs.titleOf(key) + '\t' + wordOf(_reach->runs.lastOf(key));
     }
 
     if (mark != _mark) {
@@ -110,14 +190,17 @@ void LogDock::sync() {
         _tabs.clear();
 
         for (const std::string &key : runs.docked) {
-            _tabs.push_back(Tab{.key = key, .label = _reach->runs.titleOf(key)});
+            _tabs.push_back(
+                    Tab{.key = key, .label = _reach->runs.titleOf(key), .word = wordOf(_reach->runs.lastOf(key))});
         }
 
-        set_visible(!_tabs.empty());
+        set_visible(_onProfile || !_tabs.empty());
 
+        _commandPanel->set_visible(_commandOpen);
+        _preview->set_visible(_onProfile && !_commandOpen);
         _copy->set_visible(!_open.empty());
-        _fold->set_visible(!_open.empty());
         _scroll->set_visible(!_open.empty());
+        _fold->tooltip(opened() ? "Fold it away" : "Open it")->turn(opened() ? 0.0 : 180.0);
 
         if (root() != nullptr) {
             root()->relayout();
@@ -126,7 +209,31 @@ void LogDock::sync() {
         invalidate();
     }
 
+    if (_commandOpen) {
+        _commandPanel->sync();
+    }
+
+    if (std::string line = ProfileBridge::commandShown(); _onProfile && line != _commandLine) {
+        _commandLine = std::move(line);
+        _preview->set_enabled(!State::get().cfg.commandLine.empty());
+
+        invalidate(_well);
+    }
+
     _copy->set_enabled(!runs.lines.empty());
+
+    syncLines();
+
+    if (runs.rev != _rev) {
+        _rev = runs.rev;
+
+        // The tabs carry a dot per state, and the open log says since when.
+        invalidate();
+    }
+}
+
+void LogDock::syncLines() {
+    const State::RunsState &runs = State::get().runs;
 
     // Only what changed since is handed over: the log is thousands of rows, and a
     // batch usually only adds to its end. The view follows the end until somebody
@@ -134,191 +241,305 @@ void LogDock::sync() {
     const bool restarted = runs.showing != _showing || runs.lineGeneration != _generation;
     const size_t gone = restarted ? 0 : std::min(runs.linesDropped - _dropped, _lines);
 
-    if (restarted || gone > 0 || runs.lines.size() != _lines - gone) {
-        const size_t from = restarted ? 0 : _lines - gone;
-
-        _showing = runs.showing;
-        _generation = runs.lineGeneration;
-        _dropped = runs.linesDropped;
-        _lines = runs.lines.size();
-
-        std::vector<std::string> rows;
-
-        rows.reserve(runs.lines.size() - from);
-
-        for (size_t row = from; row < runs.lines.size(); ++row) {
-            rows.push_back(runs.lines[row].line);
-        }
-
-        if (restarted) {
-            _output->set_rows(std::move(rows));
-        } else {
-            _output->drop_rows(gone);
-            _output->add_rows(std::move(rows));
-        }
-
-        if (root() != nullptr) {
-            ttk::Typeface &type = root()->type();
-
-            _scroll->refit(type, static_cast<double>(gone) * _output->row_height(type));
-
-            if (restarted) {
-                _scroll->scroll_to(_scroll->reach());
-            }
-        }
+    if (!restarted && gone == 0 && runs.lines.size() == _lines - gone) {
+        return;
     }
 
-    if (runs.rev != _rev) {
-        _rev = runs.rev;
+    const size_t from = restarted ? 0 : _lines - gone;
 
-        // The tabs carry a dot per state, which is all that moved.
-        invalidate(BLRect{_box.x, _box.y + _box.h - STRIP, _box.w, STRIP});
+    _showing = runs.showing;
+    _generation = runs.lineGeneration;
+    _dropped = runs.linesDropped;
+    _lines = runs.lines.size();
+
+    std::vector<std::string> rows;
+
+    rows.reserve(runs.lines.size() - from);
+
+    for (size_t row = from; row < runs.lines.size(); ++row) {
+        rows.push_back(runs.lines[row].line);
+    }
+
+    if (restarted) {
+        _output->set_rows(std::move(rows));
+    } else {
+        _output->drop_rows(gone);
+        _output->add_rows(std::move(rows));
+    }
+
+    if (root() != nullptr) {
+        Typeface &type = root()->type();
+
+        _scroll->refit(type, static_cast<double>(gone) * _output->row_height(type));
+
+        if (restarted) {
+            _scroll->scroll_to(_scroll->reach());
+        }
     }
 }
 
+double LogDock::layStrip(Typeface &type, const BLRect &box) {
+    const BLFont &bold = type.at(600, Theme::fontSmall);
+    const BLFont &small = type.at(400, Theme::fontTiny);
+    const double left = box.x + PAD;
+    const double right = box.x + box.w - PAD - BUTTON - GAP;
+    const auto top = [&box](const int row) { return box.y + PAD + (row * (TAB + PAD)); };
+
+    double x = left;
+
+    _commandTab = BLRect{};
+
+    if (_onProfile) {
+        _commandTab = BLRect{x, top(0), 10.0 + Glyphs::span(1.0F) + 7.0 + type.width(bold, "Command line") + 10.0, TAB};
+        x += _commandTab.w + GAP;
+    }
+
+    // On the profile page the command has the first row to itself and the runs start on the next.
+    int row = _onProfile ? 1 : 0;
+    double at = left;
+
+    for (Tab &tab : _tabs) {
+        const double fixed = 10.0 + 7.0 + 7.0 + 7.0 + type.width(small, tab.word) + 10.0;
+
+        tab.named =
+                std::max(NAME, std::min<double>(type.width(bold, tab.label), right - left - fixed - SHUT - CHIP_END));
+
+        const double wide = fixed + tab.named;
+
+        if (at + wide + SHUT + CHIP_END > right && at > left) {
+            ++row;
+            at = left;
+        }
+
+        tab.box = BLRect{at, top(row), wide, TAB};
+        tab.shut = BLRect{at + wide, top(row) + ((TAB - SHUT) / 2.0), SHUT, SHUT};
+        at += wide + SHUT + CHIP_END + CHIP_GAP;
+    }
+
+    _well = _onProfile && !_commandOpen ? BLRect{x, top(0), right - x, TAB} : BLRect{};
+
+    // No run leaves the profile page with the command row alone.
+    if (_tabs.empty()) {
+        row = 0;
+    }
+
+    return PAD + ((row + 1) * (TAB + PAD));
+}
+
 void LogDock::arrange(Typeface &type) {
-    const bool open = !_open.empty();
-    const BLRect panel{_box.x, _box.y, _box.w, PANEL};
+    _strip = layStrip(type, _box);
 
-    if (open) {
-        _fold->place(BLRect{panel.x + panel.w - 12.0 - 26.0, panel.y + 12.0, 26.0, 26.0}, type);
-        _copy->place(BLRect{panel.x + panel.w - 12.0 - 26.0 - 27.0, panel.y + 12.0, 26.0, 26.0}, type);
+    _fold->place(BLRect{_box.x + _box.w - PAD - BUTTON, _box.y + PAD, BUTTON, BUTTON}, type);
 
-        const BLRect inner{panel.x + 12.0, panel.y + 50.0, panel.w - 24.0, panel.h - 50.0 - 12.0};
+    if (_preview->visible()) {
+        _preview->place(BLRect{_well.x + _well.w - 28.0, _well.y + 2.0, 26.0, 26.0}, type);
+    }
+
+    const BLRect body{_box.x + 14.0, _box.y + _strip + 12.0, _box.w - 28.0, _box.h - _strip - 12.0 - 14.0};
+
+    if (_commandOpen) {
+        _commandPanel->place(body, type);
+    }
+
+    if (!_open.empty()) {
+        _copy->place(BLRect{body.x + body.w - BUTTON, body.y - 2.0, BUTTON, BUTTON}, type);
+
+        const BLRect output{body.x, body.y + 34.0, body.w, body.h - 34.0};
 
         // A view at the end stays at the end through a resize.
         const bool ending = _scroll->at_end();
 
-        _scroll->place(BLRect{inner.x + 8.0, inner.y + 8.0, inner.w - 16.0, inner.h - 16.0}, type);
+        _scroll->place(BLRect{output.x + 8.0, output.y + 8.0, output.w - 16.0, output.h - 16.0}, type);
 
         if (ending) {
             _scroll->scroll_to(_scroll->reach());
         }
     }
-
-    const BLFont &face = type.at(400, Theme::fontSmall);
-    const double top = _box.y + _box.h - STRIP;
-
-    double x = _box.x;
-
-    for (Tab &tab : _tabs) {
-        const double wide = std::min(240.0, type.width(face, tab.label) + 74.0);
-
-        tab.box = BLRect{x, top, wide, STRIP};
-        tab.shut = BLRect{x + wide - 27.0, top + ((STRIP - 22.0) / 2.0), 22.0, 22.0};
-
-        x += wide + 8.0;
-    }
 }
 
 void LogDock::paint(const Painter &painter) {
     const Theme::Palette &palette = Theme::palette();
-    const bool open = !_open.empty();
+    const BLFont &bold = painter.font(600, Theme::fontSmall);
+    const BLFont &small = painter.font(400, Theme::fontTiny);
+    const double side = Glyphs::span(1.0F);
 
-    if (open) {
-        const BLRect panel{_box.x, _box.y, _box.w, PANEL};
+    // A touch of the accent sets the bar apart from the panels of the page.
+    painter.round(_box, Theme::radius, palette.raised);
+    painter.outline(_box, Theme::radius, 1.0, Theme::mix(palette.borderStrong, palette.accent, 0.5));
 
-        painter.round(panel, Theme::radius, palette.surface);
-        painter.outline(panel, Theme::radius, 1.0, palette.border);
-
-        const BLRect heading{panel.x + 12.0, panel.y + 12.0, panel.w - 24.0 - 60.0, 26.0};
-
-        if (painter.needed(heading)) {
-            painter.label(painter.font(palette.headingWeight, Theme::fontBody),
-                          heading,
-                          Align::Start,
-                          _reach->runs.titleOf(_open),
-                          palette.text);
+    if (_onProfile) {
+        if (_commandOpen) {
+            painter.round(_commandTab, Theme::radiusSmall, palette.accentSoft);
         }
 
-        const BLRect inner{panel.x + 12.0, panel.y + 50.0, panel.w - 24.0, panel.h - 50.0 - 12.0};
+        const BLRgba32 ink = _commandOpen ? palette.accent : _over == COMMAND ? palette.text : palette.muted;
 
-        painter.round(inner, Theme::radius, palette.sunken);
-        painter.outline(inner, Theme::radius, 1.0, palette.border);
+        Glyphs::draw(painter.context(),
+                     Glyphs::Glyph::Terminal,
+                     BLPoint{_commandTab.x + 10.0, _commandTab.y + ((TAB - side) / 2.0)},
+                     1.0F,
+                     ink);
+
+        painter.label(bold,
+                      BLRect{_commandTab.x + 10.0 + side + 7.0, _commandTab.y, _commandTab.w, TAB},
+                      Align::Start,
+                      "Command line",
+                      ink);
+    }
+
+    if (_preview->visible() && painter.needed(_well)) {
+        const BLFont &mono = painter.font(Typeface::mono, Theme::fontTiny);
+        const BLRect text{_well.x + 10.0, _well.y, _well.w - 10.0 - 34.0, _well.h};
+
+        painter.round(_well, Theme::radiusSmall, palette.sunken);
+        painter.outline(_well, Theme::radiusSmall, 1.0, palette.border);
+        // clang-format off
+        painter.label(mono,
+                      text,
+                      Align::Start,
+                      painter.type().elide(mono, _commandLine, static_cast<float>(text.w)),
+                      !State::get().cfg.commandTrouble.empty() ? palette.danger
+                      : ProfileBridge::launchable()            ? palette.muted
+                                                               : palette.faint);
+        // clang-format on
     }
 
     for (size_t index = 0; index < _tabs.size(); ++index) {
         const Tab &tab = _tabs[index];
+        const bool showing = tab.key == _open;
+        const bool over = std::cmp_equal(index, _over);
+        const BLRgba32 ink = showing ? palette.accent : over && !_overShut ? palette.text : palette.muted;
 
-        if (!painter.needed(tab.box)) {
+        const BLRect chip{tab.box.x, tab.box.y, tab.shut.x + SHUT + CHIP_END - tab.box.x, TAB};
+
+        if (!painter.needed(chip)) {
             continue;
         }
 
-        const bool showing = tab.key == _open;
-        const State::RunState status = _reach->runs.stateOf(tab.key);
+        painter.round(chip, Theme::radiusSmall, showing ? palette.accentSoft : palette.surface);
+        painter.outline(chip, Theme::radiusSmall, 1.0, showing ? palette.accent : palette.borderStrong);
 
-        // clang-format off
-        painter.round(tab.box, Theme::radiusSmall,
-                      showing                       ? palette.raised
-                      : std::cmp_equal(index, _over) ? palette.surface
-                                                        : palette.sunken);
-        // clang-format on
-        painter.outline(tab.box, Theme::radiusSmall, 1.0, showing ? palette.accent : palette.border);
+        painter.circle(
+                BLPoint{tab.box.x + 10.0 + 3.5, tab.box.y + (TAB / 2.0)}, 3.5, dotTone(_reach->runs.lastOf(tab.key)));
 
-        painter.circle(BLPoint{tab.box.x + 11.0 + 3.5, tab.box.y + (tab.box.h / 2.0)}, 3.5, dotTone(status));
+        const double left = tab.box.x + 10.0 + 7.0 + 7.0;
 
-        painter.label(painter.font(400, Theme::fontSmall),
-                      BLRect{tab.box.x + 26.0, tab.box.y, tab.shut.x - tab.box.x - 30.0, tab.box.h},
+        painter.label(bold,
+                      BLRect{left, tab.box.y, tab.named, TAB},
                       Align::Start,
-                      tab.label,
-                      showing ? palette.text : palette.muted);
+                      painter.type().elide(bold, tab.label, static_cast<float>(tab.named) + 1.0F),
+                      ink);
 
-        const double side = Glyphs::span(1.2F);
+        painter.label(small,
+                      BLRect{left + tab.named + 7.0, tab.box.y, tab.box.x + tab.box.w - left - tab.named, TAB},
+                      Align::Start,
+                      tab.word,
+                      palette.faint);
 
         Glyphs::draw(painter.context(),
                      Glyphs::Glyph::Close,
-                     BLPoint{tab.shut.x + ((tab.shut.w - side) / 2.0), tab.shut.y + ((tab.shut.h - side) / 2.0)},
-                     1.2F,
-                     _overShut && std::cmp_equal(index, _over) ? palette.danger : palette.muted);
+                     BLPoint{tab.shut.x + ((SHUT - side) / 2.0), tab.shut.y + ((SHUT - side) / 2.0)},
+                     1.0F,
+                     over && _overShut ? palette.danger : palette.faint);
+    }
+
+    if (opened()) {
+        painter.fill(BLRect{_box.x + 1.0, _box.y + _strip, _box.w - 2.0, 1.0}, palette.border);
+    }
+
+    if (const BLRect body{_box.x + 14.0, _box.y + _strip + 12.0, _box.w - 28.0, _box.h - _strip - 12.0 - 14.0};
+        !_open.empty() && painter.needed(body)) {
+        const BLFont &name = painter.font(600, Theme::fontBody);
+        const std::string &title = _reach->runs.titleOf(_open);
+        const double named = painter.width(name, title);
+
+        painter.label(name, BLRect{body.x, body.y, named + 1.0, 26.0}, Align::Start, title, palette.text);
+        painter.label(painter.font(400, Theme::fontSmall),
+                      BLRect{body.x + named + 10.0, body.y, body.w - named - 10.0 - BUTTON, 26.0},
+                      Align::Start,
+                      _reach->runs.sinceOf(_open),
+                      palette.faint);
+
+        const BLRect output{body.x, body.y + 34.0, body.w, body.h - 34.0};
+
+        painter.round(output, Theme::radiusSmall, palette.sunken);
+        painter.outline(output, Theme::radiusSmall, 1.0, palette.border);
     }
 
     Widget::paint(painter);
 }
 
+Cursor LogDock::cursor_at(const double x, const double y) const {
+    const bool tab = std::ranges::any_of(
+            _tabs, [x, y](const Tab &each) { return inside(each.box, x, y) || inside(each.shut, x, y); });
+
+    return tab || (_onProfile && inside(_commandTab, x, y)) || inside(_well, x, y) ? Cursor::Pointer : Cursor::Default;
+}
+
 bool LogDock::press(const Pointer &at) {
-    return at.y >= _box.y + _box.h - STRIP;
+    return at.y < _box.y + _strip;
+}
+
+void LogDock::closeTab(const Tab &tab) const {
+    // A second press forces.
+    if (_reach->runs.stateOf(tab.key) == State::RunState::Stopping || !_reach->runs.alive(tab.key)) {
+        _reach->runs.close(tab.key);
+
+        return;
+    }
+
+    _reach->ask("Quit " + _reach->runs.titleOf(tab.key) + "?",
+                "The game is still running. Any unsaved progress will be lost.",
+                "Quit",
+                true,
+                [reach = _reach, key = tab.key] { reach->runs.close(key); });
 }
 
 void LogDock::release(const Pointer &at) {
+    if (at.y >= _box.y + _strip) {
+        return;
+    }
+
+    if (_onProfile && inside(_commandTab, at.x, at.y)) {
+        openCommand(!_commandOpen);
+
+        return;
+    }
+
+    // The preview opens the command it shows.
+    if (inside(_well, at.x, at.y)) {
+        openCommand(true);
+
+        return;
+    }
+
     for (const Tab &tab : _tabs) {
-        if (at.x < tab.box.x || at.x >= tab.box.x + tab.box.w) {
-            continue;
-        }
-
-        const State::RunState status = _reach->runs.stateOf(tab.key);
-
-        if (at.x >= tab.shut.x && at.x < tab.shut.x + tab.shut.w) {
-            // A second press forces.
-            if (status == State::RunState::Stopping || !_reach->runs.alive(tab.key)) {
-                _reach->runs.close(tab.key);
-            } else {
-                _reach->ask("Stop " + _reach->runs.titleOf(tab.key) + "?",
-                            "The game is still running. Closing this takes it with it, and "
-                            "anything it has not saved goes.",
-                            "Stop it",
-                            true,
-                            [this, key = tab.key] { _reach->runs.close(key); });
-            }
+        if (inside(tab.shut, at.x, at.y)) {
+            closeTab(tab);
 
             return;
         }
 
-        _reach->runs.toggle(tab.key);
+        if (inside(tab.box, at.x, at.y)) {
+            _reach->runs.toggle(tab.key);
 
-        return;
+            return;
+        }
     }
 }
 
 void LogDock::hover(const Pointer &at) {
-    int over = -1;
+    int over = NOTHING;
     bool shut = false;
 
-    for (size_t index = 0; index < _tabs.size(); ++index) {
-        const Tab &tab = _tabs[index];
+    if (_onProfile && (inside(_commandTab, at.x, at.y) || inside(_well, at.x, at.y))) {
+        over = COMMAND;
+    }
 
-        if (at.x >= tab.box.x && at.x < tab.box.x + tab.box.w && at.y >= tab.box.y) {
+    for (size_t index = 0; index < _tabs.size(); ++index) {
+        if (inside(_tabs[index].box, at.x, at.y) || inside(_tabs[index].shut, at.x, at.y)) {
             over = static_cast<int>(index);
-            shut = at.x >= tab.shut.x && at.x < tab.shut.x + tab.shut.w;
+            shut = inside(_tabs[index].shut, at.x, at.y);
         }
     }
 
@@ -326,14 +547,14 @@ void LogDock::hover(const Pointer &at) {
         _over = over;
         _overShut = shut;
 
-        invalidate();
+        invalidate(BLRect{_box.x, _box.y, _box.w, _strip});
     }
 }
 
 void LogDock::leave() {
     Widget::leave();
 
-    _over = -1;
+    _over = NOTHING;
     _overShut = false;
 }
 

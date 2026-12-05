@@ -330,11 +330,11 @@ TEST_F(CommandPanelTest, TheEnvironmentLinkShowsInBothModes) {
     EXPECT_TRUE(parts::visibleToTheRoot(&environment()));
 }
 
-TEST_F(CommandPanelTest, TheEnvironmentLinkSitsInTheHeaderBeforeOverride) {
+TEST_F(CommandPanelTest, TheEnvironmentLinkSitsAfterTheArgumentsBeforeOverride) {
     make();
 
     EXPECT_LT(environment().box().x + environment().box().w, override().box().x);
-    EXPECT_LT(environment().box().y, extra().box().y);
+    EXPECT_GT(environment().box().x, extra().box().x + extra().box().w);
 }
 
 TEST_F(CommandPanelTest, TheEnvironmentLinkOpensTheEditorOnTheVariables) {

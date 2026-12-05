@@ -28,6 +28,7 @@
 
 #include "Pages.h"
 #include "core/config/Import.h"
+#include "gui/components/RunPanel.h"
 #include "gui/pages/ProfilePage.h"
 #include "gui/state/State.h"
 #include "support/Sandbox.h"
@@ -106,7 +107,7 @@ TEST_F(ProfilePageTest, WithNoProfilesItSaysSo) {
 
     ASSERT_NE(emptyTitle(), nullptr);
     EXPECT_TRUE(paging::seen(emptyTitle()));
-    EXPECT_FALSE(paging::seen(toggle("Use a custom command")));
+    EXPECT_FALSE(paging::seen(paging::all<components::RunPanel>(&page()).front()));
 }
 
 TEST_F(ProfilePageTest, WithAProfileTheEmptyStateIsHidden) {
@@ -115,7 +116,7 @@ TEST_F(ProfilePageTest, WithAProfileTheEmptyStateIsHidden) {
 
     ASSERT_NE(emptyTitle(), nullptr);
     EXPECT_FALSE(paging::seen(emptyTitle()));
-    EXPECT_TRUE(paging::seen(toggle("Use a custom command")));
+    EXPECT_TRUE(paging::seen(paging::all<components::RunPanel>(&page()).front()));
 }
 
 TEST_F(ProfilePageTest, NewProfileAsksForAName) {
@@ -221,16 +222,6 @@ TEST_F(ProfilePageTest, TheSharedConfigToggleNeedsPerProfileConfigs) {
     rig().turn();
 
     EXPECT_TRUE(paging::seen(toggle("Launch on the settings the source port keeps")));
-}
-
-TEST_F(ProfilePageTest, FlippingTheOverrideWritesTheProfile) {
-    load(paging::world(1));
-    show(State::Page::Profile);
-
-    flip("Use a custom command");
-
-    EXPECT_TRUE(config().activeProfile().on(Switch::customCommand));
-    EXPECT_FALSE(config().activeProfile().command.empty());
 }
 
 TEST_F(ProfilePageTest, SelectingAnotherProfileIsShownWithoutARebuild) {

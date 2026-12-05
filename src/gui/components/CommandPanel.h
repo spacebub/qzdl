@@ -21,7 +21,7 @@
 #include "ttk/toolkit/controls/GlyphButton.h"
 #include "ttk/toolkit/controls/Label.h"
 #include "ttk/toolkit/controls/Toggle.h"
-#include "ttk/toolkit/layout/Panel.h"
+#include "ttk/toolkit/layout/Box.h"
 #include "ttk/toolkit/layout/Wrap.h"
 
 #include "gui/components/ArgumentsField.h"
@@ -29,10 +29,10 @@
 
 namespace components {
 
-// The command line the profile launches with: the prefix and extra arguments on the
-// generated one, or a custom one written in its place, the variables either runs with,
-// and what it comes out to.
-class CommandPanel : public ttk::Panel {
+// The command line the profile launches with, under the Command line tab of the dock: the
+// prefix and extra arguments on the generated one, or a custom one written in its place, the
+// variables either runs with, and what it comes out to.
+class CommandPanel : public ttk::Box {
 public:
     explicit CommandPanel(Reach *reach);
 

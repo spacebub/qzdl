@@ -574,15 +574,15 @@ TEST_F(RunPanelTest, TheSelectsRunTheWidthOfThePanel) {
     EXPECT_DOUBLE_EQ(port.w, SPOT.w - 32.0);
 }
 
-TEST_F(RunPanelTest, SkillAndMonstersShareARowOnAWidePanel) {
+TEST_F(RunPanelTest, SkillAndMonstersHaveARowEach) {
     make(grounded(), BLRect{20.0, 20.0, 600.0, 820.0});
 
     const BLRect &skill = select("Skill").box();
     const BLRect &monsters = select("Monsters").box();
 
-    EXPECT_DOUBLE_EQ(skill.y, monsters.y);
-    EXPECT_NEAR(skill.w, monsters.w, 1.0);
-    EXPECT_NEAR(monsters.x - (skill.x + skill.w), 12.0, 1.0);
+    EXPECT_DOUBLE_EQ(skill.x, monsters.x);
+    EXPECT_DOUBLE_EQ(skill.w, monsters.w);
+    EXPECT_GT(monsters.y, skill.y + skill.h);
 }
 
 TEST_F(RunPanelTest, AnEngineWithReleasesAndNoVersionSaysSoWithALink) {

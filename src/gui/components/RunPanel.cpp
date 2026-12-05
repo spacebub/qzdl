@@ -28,6 +28,7 @@
 #include "ttk/toolkit/layout/Box.h"
 #include "ttk/toolkit/layout/Pair.h"
 #include "ttk/toolkit/layout/Rule.h"
+#include "ttk/toolkit/layout/Spacer.h"
 #include "ttk/util/Desktop.h"
 
 #include "gui/components/Parts.h"
@@ -74,6 +75,7 @@ RunPanel::RunPanel(Reach *reach) : _reach(reach) {
     }));
 
     _engine->placeholder("None selected")->clearable();
+    _engine->set_required(true);
 
     _versionNote =
             _engineBox->append(std::make_unique<Label>("Treated as the latest release until a version is picked."));
@@ -105,6 +107,7 @@ RunPanel::RunPanel(Reach *reach) : _reach(reach) {
     }));
 
     _iwad->placeholder("None selected")->clearable();
+    _iwad->set_required(true);
 
     _map = into->append(std::make_unique<Select>("Map", [this](const int index) {
         const std::vector<std::string> &maps = State::get().cfg.maps;
@@ -116,18 +119,12 @@ RunPanel::RunPanel(Reach *reach) : _reach(reach) {
 
     _map->clearable();
 
-    // Half the row each, whatever the panel has come down to: a width taken off
-    // the page's own runs the second one off the edge as soon as it is narrower.
-    Box *pair = into->append(std::make_unique<Pair>(0.0));
-
-    pair->spacing(12.0);
-
-    _skill = pair->append(std::make_unique<Select>(
+    _skill = into->append(std::make_unique<Select>(
             "Skill", [this](const int index) { _reach->config.profile().setSkill(index + 1); }));
 
     _skill->clearable();
 
-    _monsters = pair->append(std::make_unique<Select>("Monsters", [this](const int index) {
+    _monsters = into->append(std::make_unique<Select>("Monsters", [this](const int index) {
         const std::vector<int> &choices = State::get().cfg.monsterChoices;
 
         _reach->config.profile().setMonsters(
@@ -139,7 +136,7 @@ RunPanel::RunPanel(Reach *reach) : _reach(reach) {
     into->append(std::make_unique<Rule>());
 
     _capture = into->append(std::make_unique<Toggle>(
-            "Log the game's output", [this](const bool on) { _reach->config.profile().setCaptureOutput(on); }));
+            "Capture output", [this](const bool on) { _reach->config.profile().setCaptureOutput(on); }));
 
     _sharedConfig = into->append(std::make_unique<Toggle>(
             "Use the port's config", [this](const bool on) { _reach->config.profile().setSharedConfig(on); }));
@@ -160,6 +157,9 @@ RunPanel::RunPanel(Reach *reach) : _reach(reach) {
             std::make_unique<Toggle>("Auto close", [this](const bool on) { _reach->config.profile().setDosExit(on); }));
 
     _exit->hint = "Quit DOSBox along with the running command";
+
+    // The folder sits at the foot of the panel, however tall the add-ons make it.
+    into->append(std::make_unique<Spacer>());
 
     _directory = into->append(std::make_unique<Fact>("Directory", ""));
     _directory->path()->on_click("Show in file explorer", [] {

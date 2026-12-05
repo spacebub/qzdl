@@ -19,7 +19,6 @@
 #include "ttk/toolkit/layout/Box.h"
 
 #include "gui/components/AddonsPanel.h"
-#include "gui/components/CommandPanel.h"
 #include "gui/components/GameplayPanel.h"
 #include "gui/components/GeneralPanel.h"
 #include "gui/components/NetPanel.h"
@@ -44,6 +43,7 @@ private:
     Reach *_reach;
 
     ttk::Box *_body = nullptr;
+    ttk::Box *_top = nullptr;
     components::ProfileHead *_head = nullptr;
     components::AddonsPanel *_addons = nullptr;
     components::RunPanel *_run = nullptr;
@@ -52,7 +52,6 @@ private:
     components::ReplayPanel *_replay = nullptr;
     components::SavesPanel *_saves = nullptr;
     components::NetPanel *_net = nullptr;
-    components::CommandPanel *_command = nullptr;
 
     // Shown instead of everything when the config holds no profiles.
     ttk::Box *_none = nullptr;

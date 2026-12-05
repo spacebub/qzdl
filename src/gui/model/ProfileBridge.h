@@ -51,6 +51,9 @@ public:
     // Whether the active profile can be launched as it stands.
     [[nodiscard]] static bool launchable();
 
+    // The command line of the active profile, or why there is none.
+    [[nodiscard]] static std::string commandShown();
+
     // Stats each profile, so built only when the dialog asks.
     static void pushConfigDonors();
 

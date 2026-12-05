@@ -21,7 +21,6 @@
 #include <array>
 #include <string>
 
-#include "ttk/toolkit/controls/Fact.h"
 #include "ttk/toolkit/controls/Field.h"
 #include "ttk/toolkit/controls/Label.h"
 #include "ttk/toolkit/controls/MultistateSwitch.h"
@@ -52,7 +51,7 @@ private:
     ttk::MultistateSwitch *_mode = nullptr;
     ttk::Box *_screenshots = nullptr;
     ttk::MultistateSwitch *_shots = nullptr;
-    ttk::Fact *_where = nullptr;
+    ttk::Label *_where = nullptr;
     ttk::Field *_folder = nullptr;
 
     // The toggles of the files and sound options. Null for the other rows.

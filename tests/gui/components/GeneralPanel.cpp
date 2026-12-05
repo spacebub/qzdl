@@ -130,9 +130,11 @@ protected:
 
     ttk::MultistateSwitch &mode() { return under("Display"); }
 
-    ttk::Fact *where() { return parts::find<ttk::Fact>(_panel); }
+    ttk::Label *where() {
+        return parts::hinted<ttk::Label>(parts::labelled(_panel, "Screenshots")->parent(), "Show in file explorer");
+    }
 
-    ttk::Field *folder() { return parts::captioned<ttk::Field>(_panel, "Directory"); }
+    ttk::Field *folder() { return parts::find<ttk::Field>(_panel); }
 
     components::GeneralPanel *_panel = nullptr;
 };
@@ -293,8 +295,7 @@ TEST_F(GeneralPanelTest, ProfileShowsTheFolderInTheProfile) {
     EXPECT_EQ(active().screenshots, Screenshots::Profile);
     EXPECT_TRUE(State::get().cfg.screenshotPath.ends_with("/screenshots")) << State::get().cfg.screenshotPath;
     EXPECT_TRUE(parts::visibleToTheRoot(where()));
-    EXPECT_TRUE(parts::labelled(where(), "Directory") != nullptr);
-    EXPECT_TRUE(parts::labelled(where(), State::get().cfg.screenshotPath) != nullptr);
+    EXPECT_EQ(where()->text(), State::get().cfg.screenshotPath);
     EXPECT_FALSE(parts::visibleToTheRoot(folder()));
     EXPECT_EQ(said().text(), "");
 }
@@ -355,14 +356,17 @@ TEST_F(GeneralPanelTest, HelionHasNoScreenshotChoice) {
     EXPECT_FALSE(parts::visibleToTheRoot(&shots()));
 }
 
-TEST_F(GeneralPanelTest, TheFileTogglesSitUnderACaption) {
+TEST_F(GeneralPanelTest, TheFileTogglesSitBesideACaption) {
     make(general("woof"));
 
     ttk::Label *caption = parts::labelled(_panel, "Files");
 
     ASSERT_NE(caption, nullptr);
     EXPECT_TRUE(parts::visibleToTheRoot(caption));
-    EXPECT_LT(caption->box().y, levelstat()->box().y);
+    EXPECT_LT(caption->box().x + caption->box().w, levelstat()->box().x);
+    EXPECT_NEAR(caption->box().y + (caption->box().h / 2.0), levelstat()->box().y + (levelstat()->box().h / 2.0), 1.0);
+    EXPECT_DOUBLE_EQ(levelstat()->box().x, parts::labelled(_panel, "Display")->box().x + 156.0)
+            << "the controls of every line start at the same place";
 
     make(general("helion"));
 

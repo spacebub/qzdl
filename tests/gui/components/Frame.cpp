@@ -23,12 +23,15 @@
 
 #include "Mount.h"
 #include "gui/components/Frame.h"
+#include "gui/components/LogDock.h"
 #include "support/Rig.h"
 
 namespace {
 
-constexpr double STRIP = 34.0;
-constexpr double PANEL = 300.0;
+constexpr double STRIP = components::LogDock::STRIP;
+
+// The open panel takes three tenths of the 800 tall window.
+constexpr double PANEL = 240.0;
 
 class FrameTest : public parts::Settled {
 protected:
@@ -84,20 +87,20 @@ TEST_F(FrameTest, WithNothingDockedTheDockTakesNoRoom) {
     EXPECT_DOUBLE_EQ(rig().logs().box().h, 0.0);
 }
 
-TEST_F(FrameTest, AFoldedDockSitsAlongTheBottomUnderThePage) {
+TEST_F(FrameTest, AFoldedDockSitsAlongTheBottomUnderThePageContent) {
     dock();
     fold();
 
-    expectBox(rig().logs().box(), 50.0, 800.0 - STRIP - 12.0, 1180.0, STRIP);
+    expectBox(rig().logs().box(), 66.0, 800.0 - STRIP - 12.0, 1148.0, STRIP);
     expectBox(rig().library().box(), 50.0, 76.0, 1180.0, 800.0 - 76.0 - STRIP - 20.0);
 }
 
 TEST_F(FrameTest, AnOpenDockTakesItsPanelOffThePage) {
     dock();
 
-    const double tall = STRIP + PANEL + 8.0;
+    const double tall = STRIP + PANEL;
 
-    expectBox(rig().logs().box(), 50.0, 800.0 - tall - 12.0, 1180.0, tall);
+    expectBox(rig().logs().box(), 66.0, 800.0 - tall - 12.0, 1148.0, tall);
     expectBox(rig().library().box(), 50.0, 76.0, 1180.0, 800.0 - 76.0 - tall - 20.0);
 }
 
@@ -106,13 +109,14 @@ TEST_F(FrameTest, TheDockFollowsThePageOnANarrowWindow) {
     dock();
     fold();
 
-    expectBox(rig().logs().box(), 22.0, 600.0 - STRIP - 12.0, 856.0, STRIP);
+    expectBox(rig().logs().box(), 38.0, 600.0 - STRIP - 12.0, 824.0, STRIP);
 }
 
-TEST_F(FrameTest, AWindowTooShortForTheDockLeavesThePageNoHeight) {
+TEST_F(FrameTest, AShortWindowKeepsTheOpenDockAtItsFloor) {
     canvas().resize(900, 300);
     dock();
 
+    EXPECT_DOUBLE_EQ(rig().logs().box().h, STRIP + 240.0);
     EXPECT_DOUBLE_EQ(rig().library().box().h, 0.0);
 }
 

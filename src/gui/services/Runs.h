@@ -48,6 +48,12 @@ public:
     // Held by the runs, so it lasts until that run is retitled or closed.
     [[nodiscard]] const std::string &titleOf(const std::string &key) const;
 
+    // How a run with a log stands, or how it ended once ZDL4 stopped watching it.
+    [[nodiscard]] State::RunState lastOf(const std::string &key) const;
+
+    // When it started or ended, such as "Running since 14:32".
+    [[nodiscard]] std::string sinceOf(const std::string &key) const;
+
     void show(const std::string &key);
     void hide();
     void toggle(const std::string &key);
@@ -114,6 +120,18 @@ private:
 
     std::vector<std::string> _docked;
     std::string _showing;
+
+    // Tabs opened by hand. A close or a new launch of the run takes them away.
+    std::vector<std::string> _pinned;
+
+    // When each log's run started and ended, and how, kept as long as the log.
+    struct Times {
+        std::chrono::system_clock::time_point started;
+        std::chrono::system_clock::time_point ended;
+        State::RunState end = State::RunState::None;
+    };
+
+    std::map<std::string, Times> _times;
 
     // Running with no card, after the same thing was launched twice. Reaped on the sweep,
     // and still counted by alive().

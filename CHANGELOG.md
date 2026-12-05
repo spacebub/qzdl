@@ -10,13 +10,22 @@
 - The Skill list shows the skills a mod defines on ports that read them, such as GZDoom
 - The Players and Duplicate tics steppers take a typed number. Click the value to type
 
+### Changed
+
+- The profile page has a tidier layout. The command line and the output of each game share a bar at
+  the bottom of the window
+- The port and the game are highlighted while a profile has none set
+- Only the game that closed last keeps its output tab. Older output still opens from its profile
+- Log the game's output is now called Capture output
+- The Filter box of the library and the file browser is now called Search
+
 ### Fixed
 
 - The file browser lists every folder. A large subfolder no longer hides the folders after it,
   and folders without add-ons show too
 - The file browser no longer holds up the window while it reads a large folder or a whole drive.
   A folder is read when it opens
-- The file browser filter finds files deep in folders that were never opened
+- The file browser search finds files deep in folders that were never opened
 - The minus button of a stepper, such as Duplicate tics, no longer stays greyed out after the value
   changes
 

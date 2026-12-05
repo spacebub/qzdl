@@ -23,17 +23,23 @@
 #include "ttk/toolkit/controls/TextView.h"
 #include "ttk/toolkit/layout/Scroll.h"
 
+#include "gui/components/CommandPanel.h"
 #include "gui/components/Reach.h"
 
 namespace components {
 
+// The bar along the bottom of the window. On the profile page it opens with the Command line tab of the
+// profile and a preview of the command. A tab for each run follows on every page, and opens its output.
 class LogDock : public ttk::Widget {
 public:
+    static constexpr double STRIP = 42.0;
+
     explicit LogDock(Reach *reach);
 
     void sync();
 
-    [[nodiscard]] double wanted() const;
+    // How tall it is `wide` across in a window `tall` high, nothing while hidden.
+    [[nodiscard]] double wanted(ttk::Typeface &type, double wide, double tall);
 
     void arrange(ttk::Typeface &type) override;
 
@@ -41,6 +47,8 @@ public:
 
     // Only the strip answers a press, and a keyboard click lands elsewhere.
     [[nodiscard]] bool takes_focus() const override { return false; }
+
+    [[nodiscard]] ttk::Cursor cursor_at(double x, double y) const override;
 
     bool press(const ttk::Pointer &at) override;
     void release(const ttk::Pointer &at) override;
@@ -51,29 +59,56 @@ private:
     struct Tab {
         std::string key;
         std::string label;
+        std::string word;
+        double named = 0.0;
         BLRect box{};
         BLRect shut{};
     };
+
+    // What the pointer is over on the strip.
+    static constexpr int NOTHING = -2;
+    static constexpr int COMMAND = -1;
+
+    [[nodiscard]] bool opened() const { return _commandOpen || !_open.empty(); }
+
+    // Lays out the tabs, wrapping the runs onto more rows, and answers how tall the strip is.
+    double layStrip(ttk::Typeface &type, const BLRect &box);
+
+    void openCommand(bool open);
+
+    void closeTab(const Tab &tab) const;
+
+    void syncLines();
 
     Reach *_reach;
 
     std::vector<Tab> _tabs;
 
+    CommandPanel *_commandPanel = nullptr;
+    ttk::GlyphButton *_preview = nullptr;
+    ttk::GlyphButton *_fold = nullptr;
+    ttk::GlyphButton *_copy = nullptr;
     ttk::Scroll *_scroll = nullptr;
     ttk::TextView *_output = nullptr;
-    ttk::GlyphButton *_copy = nullptr;
-    ttk::GlyphButton *_fold = nullptr;
 
-    // What the tabs were built from.
+    BLRect _commandTab{};
+    double _strip = STRIP;
+    BLRect _well{};
+
+    // What the strip was laid out from.
     std::string _mark;
 
     std::string _open;
+    std::string _commandLine;
+
+    bool _onProfile = false;
+    bool _commandOpen = false;
+
+    int _over = NOTHING;
+    bool _overShut = false;
 
     // Which run the rows in the view came from.
     std::string _showing;
-
-    int _over = -1;
-    bool _overShut = false;
 
     size_t _lines = 0;
 
