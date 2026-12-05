@@ -15,6 +15,7 @@
  * along with this program. If not, see <http://www.gnu.org/licenses/>.
  */
 
+#include <cstdint>
 #include <vector>
 
 #include <gtest/gtest.h>
@@ -161,8 +162,8 @@ TEST_F(GroupsBridgeTest, TheGamesHaveGroupsOfTheirOwn) {
     groups().add(List::Games, "Doom");
     groups().add(List::Games, "Heretic");
 
-    const int doom = config().gameGroups.front().id;
-    const int heretic = config().gameGroups.back().id;
+    const std::uint16_t doom = config().gameGroups.front().id;
+    const std::uint16_t heretic = config().gameGroups.back().id;
 
     config().iwads.front().slot.group = doom;
     groups().rename(List::Games, doom, "id");
@@ -186,7 +187,7 @@ TEST_F(GroupsBridgeTest, AProfileGroupIsSaved) {
 
     groups().add(List::Profiles, "Megawads");
 
-    const int id = config().profileGroups.back().id;
+    const std::uint16_t id = config().profileGroups.back().id;
 
     config().profiles.back().slot.group = id;
     groups().rename(List::Profiles, id, "Wads");

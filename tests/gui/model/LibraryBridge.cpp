@@ -74,7 +74,7 @@ protected:
     // Six profiles in Megawads, Speedruns, a folded Co-op, an empty group and none, and Plutonia in Doom.
     static Config shelved(const bool on = true) {
         Config made = model::world(6);
-        const std::vector<int> groups = {2, 1, 0, 1, 3, 2};
+        const std::vector<std::uint16_t> groups = {2, 1, 0, 1, 3, 2};
 
         made.general.groupLibrary = on;
         made.profileGroups = {

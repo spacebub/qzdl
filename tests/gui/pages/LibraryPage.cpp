@@ -17,6 +17,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cstdint>
 #include <filesystem>
 #include <memory>
 #include <string>
@@ -133,7 +134,7 @@ protected:
     // Bravo and Delta in Megawads, Alpha and Foxtrot in Speedruns, Echo in a folded Co-op, Charlie in none.
     static Config shelved(const bool on = true) {
         Config made = paging::world(6);
-        const std::vector<int> groups = {2, 1, 0, 1, 3, 2};
+        const std::vector<std::uint16_t> groups = {2, 1, 0, 1, 3, 2};
 
         made.general.groupLibrary = on;
         made.profileGroups = {
