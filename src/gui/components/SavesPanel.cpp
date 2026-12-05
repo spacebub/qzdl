@@ -33,6 +33,7 @@ namespace components {
 SavesPanel::SavesPanel(Reach *reach)
     : SummaryPanel("Saves", [reach](const bool open) { reach->config.panels().setSaveOpen(open); }), _reach(reach) {
     _on = tools()->append(std::make_unique<MultistateSwitch>([this](const int value) {
+        follow_open();
         _reach->config.panels().setSaveEnabled(value != 0);
         _reach->config.panels().setSaveOpen(value != 0);
     }));

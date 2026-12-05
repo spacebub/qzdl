@@ -131,6 +131,7 @@ NetPanel::NetPanel(Reach *reach)
     _role = tools()->append(std::make_unique<MultistateSwitch>([this](const int value) {
         const auto role = static_cast<NetRole>(value);
 
+        follow_open();
         _reach->config.panels().setNetRole(role);
         _reach->config.panels().setMultiplayerOpen(role != NetRole::Alone);
     }));

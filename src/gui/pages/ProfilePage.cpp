@@ -39,7 +39,7 @@ namespace {
 constexpr double ADDONS_FLOOR = 340.0;
 
 // The share of the page the add-ons take, so the sections under them peek in.
-constexpr double ADDONS_SHARE = 0.75;
+constexpr double ADDONS_SHARE = 0.65;
 
 }
 

@@ -88,6 +88,7 @@ ReplayPanel::ReplayPanel(Reach *reach, std::function<void()> showGameplay)
     _mode = tools()->append(std::make_unique<MultistateSwitch>([this](const int value) {
         const auto mode = static_cast<ReplayMode>(value);
 
+        follow_open();
         _reach->config.panels().setReplayMode(mode);
         _reach->config.panels().setReplayOpen(mode != ReplayMode::Off);
     }));

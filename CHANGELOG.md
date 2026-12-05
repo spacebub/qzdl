@@ -18,6 +18,7 @@
 - Only the game that closed last keeps its output tab. Older output still opens from its profile
 - Log the game's output is now called Capture output
 - The Filter box of the library and the file browser is now called Search
+- A profile section scrolls into view as it opens
 
 ### Fixed
 
