@@ -25,8 +25,9 @@ namespace Folder {
 // Gets the name of an entry and whether it is a folder, and says whether to read on.
 using Visit = std::function<bool(std::string_view name, bool folder)>;
 
-// Gives `visit` the folders and files in `folder`. Hidden folders and links to folders are left out, and a link to a
-// file counts as a file. A folder that cannot be read has no entries.
+// Gives `visit` the folders and files in `folder`. Hidden folders (a leading dot, or the hidden attribute on Windows)
+// and links to folders, junctions included, are left out, and a link to a file counts as a file. A folder that cannot
+// be read has no entries.
 void read(const std::string &folder, const Visit &visit);
 
 }

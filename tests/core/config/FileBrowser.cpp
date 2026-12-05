@@ -17,15 +17,23 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <stop_token>
 #include <string>
 #include <string_view>
+#include <system_error>
 #include <utility>
 #include <vector>
 
 #include <gtest/gtest.h>
+
+#ifdef _WIN32
+#define WIN32_LEAN_AND_MEAN
+#define NOMINMAX
+#include <windows.h>
+#endif
 
 #include "core/config/FileBrowser.h"
 #include "support/Sandbox.h"
@@ -76,6 +84,28 @@ void touch(const fs::path &file) {
     fs::create_directories(file.parent_path());
     std::ofstream(file) << "x";
 }
+
+// The names `list` gives, as in "sub/ a.wad ".
+std::string listed(const fs::path &folder) {
+    std::string names;
+
+    for (const FileBrowser::Entry &entry : FileBrowser::list(folder, wad)) {
+        names += std::string(entry.name()) + (entry.folder ? "/ " : " ");
+    }
+
+    return names;
+}
+
+#ifdef _WIN32
+// A junction takes no privilege to make, unlike a link.
+bool junction(const fs::path &at, const fs::path &target) {
+    const std::string line = "mklink /J \"" + at.string() + "\" \"" + target.string() + "\" >nul";
+
+    // A fixed command on the test's own paths.
+    // NOLINTNEXTLINE(bugprone-command-processor,cert-env33-c,concurrency-mt-unsafe)
+    return std::system(line.c_str()) == 0;
+}
+#endif
 
 // The rows of the last post the search made, a line each, indented by depth.
 std::string searched(const fs::path &folder,
@@ -203,6 +233,75 @@ TEST(FileBrowserList, AFolderThatIsNotThereListsNothing) {
     EXPECT_TRUE(FileBrowser::list("", wad).empty());
 }
 
+TEST(FileBrowserList, LinksToFoldersAreLeftOutAndALinkToAFileIsAFile) {
+    const fs::path folder = tests::Sandbox::scratch("browser") / "linked";
+    std::error_code code;
+
+    touch(folder / "real" / "a.wad");
+    touch(folder / "b.wad");
+    fs::create_directory_symlink(folder / "real", folder / "loop", code);
+
+    if (!code) {
+        fs::create_symlink(folder / "b.wad", folder / "c.wad", code);
+    }
+
+    if (!code) {
+        fs::create_symlink(folder / "gone.wad", folder / "d.wad", code);
+    }
+
+    if (code) {
+        GTEST_SKIP() << "links take a privilege here, as on Windows outside developer mode";
+    }
+
+    EXPECT_EQ(listed(folder), "real/ b.wad c.wad ");
+    EXPECT_EQ(searched(folder, ".wad"), "real/\n  a.wad\nb.wad\nc.wad\n");
+}
+
+#ifdef _WIN32
+TEST(FileBrowserList, JunctionsAndFoldersMarkedHiddenAreLeftOut) {
+    const fs::path folder = tests::Sandbox::scratch("browser") / "junctions";
+
+    touch(folder / "real" / "a.wad");
+    touch(folder / "secret" / "b.wad");
+    touch(folder / "c.wad");
+    touch(folder / "d.wad");
+
+    ASSERT_TRUE(junction(folder / "loop", folder));
+    ASSERT_TRUE(junction(folder / "drive", folder.root_path())) << "a junction to a drive is no mounted volume";
+    ASSERT_NE(SetFileAttributesW((folder / "secret").c_str(), FILE_ATTRIBUTE_HIDDEN), 0);
+    ASSERT_NE(SetFileAttributesW((folder / "d.wad").c_str(), FILE_ATTRIBUTE_HIDDEN), 0);
+
+    EXPECT_EQ(listed(folder), "real/ c.wad d.wad ") << "a hidden file is listed, as a dot file is";
+    EXPECT_EQ(searched(folder, ".wad"), "real/\n  a.wad\nc.wad\nd.wad\n");
+}
+#endif
+
+TEST(FileBrowserList, TheHashOfEachRowIsTheHashOfItsKey) {
+    const fs::path folder = tests::Sandbox::scratch("browser") / "Mixed Case";
+    const std::hash<std::string_view> hashOf;
+    std::vector<FileBrowser::Entry> rows;
+
+    touch(folder / "Sub" / "MAP01.wad");
+    touch(folder / "Map02.WAD");
+
+    for (const fs::path &from : {folder, folder / "Sub" / ".."}) {
+        const std::vector<FileBrowser::Entry> found = FileBrowser::list(from, wad);
+        std::vector<FileBrowser::Entry> last;
+
+        rows.insert(rows.end(), found.begin(), found.end());
+        FileBrowser::search(from, "map", wad, {}, std::stop_token(), [&](std::vector<FileBrowser::Entry> batch) {
+            last = std::move(batch);
+        });
+        rows.insert(rows.end(), last.begin(), last.end());
+    }
+
+    ASSERT_EQ(rows.size(), 10U);
+
+    for (const FileBrowser::Entry &row : rows) {
+        EXPECT_EQ(row.hash, hashOf(row.key())) << row.path;
+    }
+}
+
 TEST(FileBrowserSearch, FindsDeepFilesInAnyCaseWithTheFoldersAboveThemInDisplayOrder) {
     const fs::path folder = tests::Sandbox::scratch("browser") / "found";
 
@@ -255,6 +354,12 @@ TEST(FileBrowserSearch, AFolderThatCannotBeReadListsNothingInside) {
     touch(folder / "a.wad");
     touch(folder / "shut" / "b.wad");
     fs::permissions(folder / "shut", fs::perms::none);
+
+    if (std::error_code code; fs::directory_iterator(folder / "shut", code) != fs::directory_iterator()) {
+        fs::permissions(folder / "shut", fs::perms::owner_all);
+
+        GTEST_SKIP() << "the locked folder still reads, as it does for root and on Windows";
+    }
 
     const std::string found = searched(folder, ".wad");
 

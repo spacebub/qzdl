@@ -80,16 +80,38 @@ std::string join(const std::string_view folder, const std::string_view name) {
     return out;
 }
 
-// The paths below a folder in normal form are their own fileKey, which then is not made again.
+// The fileKey of a path below a folder in normal form, made without lexically_normal, and its hash.
+#ifdef _WIN32
+std::string quickKey(const std::string_view path) {
+    std::string key = ttk::Text::lower(path);
+
+    std::ranges::replace(key, '/', '\\');
+
+    return key;
+}
+
+std::size_t quickHash(const std::string &path) {
+    return std::hash<std::string_view>{}(quickKey(path));
+}
+#else
+std::string quickKey(const std::string_view path) {
+    return std::string(path);
+}
+
+std::size_t quickHash(const std::string &path) {
+    return std::hash<std::string_view>{}(path);
+}
+#endif
+
+// Whether quickKey gives the fileKey of the paths below the folder.
 bool keyed(const std::string &folder) {
     const std::string probe = join(folder, "x");
 
-    return fileKey(probe) == probe;
+    return fileKey(probe) == quickKey(probe);
 }
 
 Entry entryOf(std::string path, const std::size_t depth, const bool folder, const bool same) {
-    const std::hash<std::string_view> hashOf;
-    const std::size_t hash = same ? hashOf(path) : hashOf(fileKey(path));
+    const std::size_t hash = same ? quickHash(path) : std::hash<std::string_view>{}(fileKey(path));
 
     return Entry{.path = std::move(path), .hash = hash, .depth = depth, .folder = folder};
 }
