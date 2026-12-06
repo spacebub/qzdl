@@ -73,6 +73,9 @@ public:
     // With the whole window damaged.
     std::size_t full();
 
+    // Paints the whole window as it stands, without advancing anything first.
+    std::size_t repaint();
+
     // Advances the held clock by one refresh at `hz` and answers it, for frameAt().
     double tick(double hz = 60.0);
 

@@ -89,12 +89,18 @@ public:
 
     Tally tally;
 
+    // With `verify` on, every frame is compared with a repaint of the whole window, and a difference fails `stepName`.
+    bool verify = false;
+    const char *stepName = "";
+
 private:
     void point();
+    void comparePaint();
 
     std::unique_ptr<tests::Canvas> _canvas;
     std::unique_ptr<tests::Rig> _rig;
     double _hz;
+    int _dumped = 0;
 };
 
 template <typename Kind>

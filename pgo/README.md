@@ -82,6 +82,11 @@ build-pgo-check/bin/qzdl_pgo --list
 build-pgo-check/bin/qzdl_pgo --sitting typical --step library-hover
 ```
 
+`--verify` repaints the whole window after every frame and fails a step whose
+frame differs from it, so it catches pixels a partial repaint left behind. With
+`PGO_DUMP` set to a folder, each differing frame is written there twice, as
+painted and as repainted whole.
+
 ## The options
 
 | Option                 | Effect                                                                                       |

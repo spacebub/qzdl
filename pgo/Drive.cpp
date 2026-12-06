@@ -15,8 +15,12 @@
  * along with this program. If not, see <http://www.gnu.org/licenses/>.
  */
 
+#include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <cstdint>
+#include <cstdlib>
+#include <format>
 #include <thread>
 #include <utility>
 
@@ -68,6 +72,10 @@ std::size_t Drive::turn() {
     ++tally.frames;
     tally.pixels += painted;
 
+    if (verify) {
+        comparePaint();
+    }
+
     return painted;
 }
 
@@ -99,6 +107,75 @@ std::size_t Drive::idle(const int frames) {
     }
 
     return painted;
+}
+
+void Drive::comparePaint() {
+    const auto copy = [this] {
+        BLImageData data{};
+        std::vector<std::uint32_t> out;
+
+        if (_canvas->image().get_data(&data) == BL_SUCCESS) {
+            for (int y = 0; y < data.size.h; ++y) {
+                const auto *row = static_cast<const std::uint32_t *>(data.pixel_data) + (y * (data.stride / 4));
+
+                out.insert(out.end(), row, row + data.size.w);
+            }
+        }
+
+        return out;
+    };
+
+    const std::vector<std::uint32_t> partial = copy();
+    BLImage before;
+
+    before.assign_deep(_canvas->image());
+    _canvas->repaint();
+
+    const std::vector<std::uint32_t> whole = copy();
+    const int wide = _canvas->image().width();
+    BLBoxI stray{wide, _canvas->image().height(), 0, 0};
+    std::size_t count = 0;
+
+    // A span cut short by a clip may round up to two steps away from the same span painted whole.
+    const auto same = [](const std::uint32_t one, const std::uint32_t two) {
+        for (unsigned shift = 0; shift < 32; shift += 8) {
+            if (std::abs(static_cast<int>((one >> shift) & 0xFFU) - static_cast<int>((two >> shift) & 0xFFU)) > 2) {
+                return false;
+            }
+        }
+
+        return true;
+    };
+
+    for (std::size_t at = 0; at < partial.size() && at < whole.size(); ++at) {
+        if (!same(partial[at], whole[at])) {
+            const int x = static_cast<int>(at % static_cast<std::size_t>(wide));
+            const int y = static_cast<int>(at / static_cast<std::size_t>(wide));
+
+            stray = BLBoxI{
+                    std::min(stray.x0, x), std::min(stray.y0, y), std::max(stray.x1, x + 1), std::max(stray.y1, y + 1)};
+            ++count;
+        }
+    }
+
+    if (const char *dump = std::getenv("PGO_DUMP"); dump != nullptr && count > 0 && _dumped++ < 400) {
+        const std::string name = std::format("{}/{}-{}", dump, stepName, tally.frames);
+
+        before.write_to_file((name + "-partial.png").c_str());
+        _canvas->image().write_to_file((name + "-whole.png").c_str());
+    }
+
+    if (count > 0) {
+        tally.failed.push_back(
+                std::format("{}: frame {} differs from a whole repaint in {} pixels within [{}, {}, {}, {}]",
+                            stepName,
+                            tally.frames,
+                            count,
+                            stray.x0,
+                            stray.y0,
+                            stray.x1,
+                            stray.y1));
+    }
 }
 
 void Drive::move(const double x, const double y) {

@@ -153,6 +153,16 @@ std::size_t Canvas::full() {
     return frame();
 }
 
+std::size_t Canvas::repaint() {
+    _root->damage_all();
+
+    const std::size_t painted = compose(*_root, _surface, _scale);
+
+    _surface.present();
+
+    return painted;
+}
+
 std::vector<std::uint32_t> Canvas::pixels() const {
     BLImageData data{};
     std::vector<std::uint32_t> copy(static_cast<std::size_t>(_width) * static_cast<std::size_t>(_height));

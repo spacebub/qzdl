@@ -98,16 +98,18 @@ double since(const Clock::time_point began) {
 
 void usage() {
     std::println(stderr,
-                 "Usage: qzdl_pgo [--sitting NAME]... [--step NAME]... [--repeat N] [--list]\n"
+                 "Usage: qzdl_pgo [--sitting NAME]... [--step NAME]... [--repeat N] [--verify] [--list]\n"
                  "Drives the interface through a few sittings and the core through what\n"
                  "surrounds them, for an instrumented build to profile. Exits non-zero when\n"
-                 "a sitting did not go as scripted.");
+                 "a sitting did not go as scripted. --verify compares every frame with a\n"
+                 "repaint of the whole window.");
 }
 
 int run(const int argc, char *argv[]) {
     std::vector<std::string> sittings;
     std::vector<std::string> steps;
     int repeat = 1;
+    bool verify = false;
 
     for (int at = 1; at < argc; ++at) {
         const std::string_view argument = argv[at];
@@ -119,6 +121,8 @@ int run(const int argc, char *argv[]) {
             steps.emplace_back(argv[++at]);
         } else if (argument == "--repeat" && more) {
             repeat = std::max(1, static_cast<int>(std::strtol(argv[++at], nullptr, 10)));
+        } else if (argument == "--verify") {
+            verify = true;
         } else if (argument == "--list") {
             for (const Sitting &sitting : SITTINGS) {
                 std::println("sitting {}", sitting.name);
@@ -207,10 +211,14 @@ int run(const int argc, char *argv[]) {
 
             pgo::Drive drive(sitting.width, sitting.height, sitting.hz, sitting.scale);
 
+            drive.verify = verify;
+
             for (const pgo::Step &step : pgo::steps()) {
                 if (!wanted(steps, step.name) && std::string_view(step.name) != "startup") {
                     continue;
                 }
+
+                drive.stepName = step.name;
 
                 const pgo::Tally before = drive.tally;
                 const Clock::time_point started = Clock::now();
