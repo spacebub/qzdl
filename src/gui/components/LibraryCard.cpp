@@ -221,13 +221,12 @@ BLRect LibraryCard::drawn() const {
 }
 
 BLRect LibraryCard::face() const {
-    // The rise is a lift, not a scale, and it lands on whole pixels: a scaled or
-    // fractionally placed face has everything under it resampled, which is most
-    // of what a hover would cost.
-    const double lift = std::round((_rise.value() * LIFT) - (_press.value() * PUSH));
+    // The rise is a lift, not a scale, and it lands on whole pixels of the window: a scaled or fractionally placed
+    // face has everything under it resampled, which is most of what a hover would cost.
+    const double lift = Cards::onPixels((_rise.value() * LIFT) - (_press.value() * PUSH));
 
-    return BLRect{std::round(_box.x + carryX + _slideX.value()),
-                  std::round(_box.y + carryY + _slideY.value()) - lift,
+    return BLRect{Cards::onPixels(_box.x + carryX + _slideX.value()),
+                  Cards::onPixels(_box.y + carryY + _slideY.value()) - lift,
                   _box.w,
                   _box.h};
 }

@@ -6,6 +6,12 @@
 
 - Profile sections and the bar at the bottom of the window repaint far less as they slide
 
+### Fixed
+
+- The library search no longer keeps showing the old search in its "Nothing called that" message while you
+  type more
+- Library cards no longer tear by a line while the library scrolls at 150% display scale
+
 ## 4.7.1 - 2026-12-06
 
 ### Added

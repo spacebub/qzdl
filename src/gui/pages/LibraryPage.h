@@ -158,6 +158,9 @@ private:
     // The last run state the cards' pills were set from.
     int _runRev = -1;
 
+    // The search the shelf was last synced with, which an empty shelf says nothing matched.
+    std::string _searched;
+
     ttk::ReorderGrid _reorder{this, Cards::shelfMetrics()};
 
     // The section the carried card came from.

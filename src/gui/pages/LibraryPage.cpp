@@ -755,6 +755,15 @@ void LibraryPage::sync() {
         }
     }
 
+    // A search that still finds nothing leaves the cards alone, and the shelf says the new one.
+    if (_searched != cfg.filter) {
+        _searched = cfg.filter;
+
+        if (_cards.empty()) {
+            _grid->invalidate();
+        }
+    }
+
     // Rebuilt only when what the cards are made of has moved.
     const Mark mark{
             .shelf = State::get().nav.shelf,
@@ -975,7 +984,7 @@ void LibraryPage::paintAdder(const Painter &painter, const bool lit) const {
 
     Glyphs::draw(painter.context(),
                  Glyphs::Glyph::Plus,
-                 BLPoint{middle.x - (side / 2.0), middle.y - (side / 2.0)},
+                 BLPoint{Cards::onPixels(middle.x - (side / 2.0)), Cards::onPixels(middle.y - (side / 2.0))},
                  1.5F,
                  lit ? palette.accent : palette.muted);
 

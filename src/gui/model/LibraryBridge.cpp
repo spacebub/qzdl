@@ -194,6 +194,9 @@ void LibraryBridge::setFilter(const std::string &value) {
     cfg().filter = value;
 
     pushShelf();
+
+    // An empty shelf says what was searched for, so a search that finds nothing again is still news.
+    State::get().touch();
 }
 
 void LibraryBridge::dropProfile(const int from, const int section, const int place) const {

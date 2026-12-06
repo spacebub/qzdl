@@ -609,6 +609,19 @@ TEST_F(LibraryPageTest, FilteringAndClearingRepaintsLikeAFullFrame) {
     EXPECT_TRUE(canvas().matchesFull());
 }
 
+TEST_F(LibraryPageTest, ASearchThatStillFindsNothingRepaintsWhatItSays) {
+    load(paging::world(4));
+    rig().ready();
+
+    rig().config().library().setFilter("zz");
+    rig().turn();
+    canvas().run(20);
+    rig().config().library().setFilter("zzz");
+    rig().turn();
+
+    EXPECT_TRUE(canvas().matchesFull());
+}
+
 TEST_F(LibraryPageTest, AFilteredShelfHoldsNoMoreCardsThanTheWholeOne) {
     load(paging::world(4));
 
@@ -937,6 +950,28 @@ TEST_F(LibraryPageTest, ALongShelfScrolls) {
     canvas().run(40);
 
     EXPECT_GT(scrolls.front()->offset(), 0.0);
+}
+
+// At 1.5 a scroll moves the shelf by steps such as 26/3, which a card or the New profile tile could round either way.
+TEST_F(LibraryPageTest, AScaledShelfScrollsLikeAWholeRepaint) {
+    canvas().setScale(1.5);
+    load(paging::world(30));
+    rig().ready();
+    canvas().full();
+
+    for (int notch = 0; notch < 6; ++notch) {
+        rig().ui().wheel(-1.0, 600.0, 400.0);
+
+        for (int frame = 0; frame < 40; ++frame) {
+            canvas().frameAt(canvas().tick(144.0));
+
+            const std::vector<std::uint32_t> partial = canvas().pixels();
+
+            canvas().repaint();
+
+            ASSERT_EQ(partial, canvas().pixels()) << "notch " << notch << ", frame " << frame;
+        }
+    }
 }
 
 TEST_F(LibraryPageTest, AShortShelfDoesNotScroll) {
