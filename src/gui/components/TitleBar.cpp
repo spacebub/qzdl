@@ -268,6 +268,10 @@ void TitleBar::hover(const Pointer &at) {
     }
 }
 
+Cursor TitleBar::cursor_at(double /*x*/, double /*y*/) const {
+    return _over >= 0 ? Cursor::Pointer : Cursor::Default;
+}
+
 void TitleBar::leave() {
     Widget::leave();
 

@@ -1,12 +1,5 @@
 # Changelog
 
-## Unreleased
-
-### Fixed
-
-- The Map list no longer shows broken names, such as "ROSTUFF, for mods that put map names in quotes
-- Profile sections slide smoothly to their new size and stay in view
-
 ## 4.7.1 - 2026-12-06
 
 ### Added
@@ -25,7 +18,8 @@
 - Only the game that closed last keeps its output tab. Older output still opens from its profile
 - Log the game's output is now called Capture output
 - The Filter box of the library and the file browser is now called Search
-- A profile section scrolls into view as it opens
+- Profile sections scroll into view as they open and slide smoothly to their new size
+- The page tabs at the top show a pointing hand
 
 ### Fixed
 
@@ -38,6 +32,7 @@
   changes
 - Dragging a profile into or out of the last library group no longer leaves a ghost of the New
   profile tile behind
+- The Map list no longer shows broken names, such as "ROSTUFF, for mods that put map names in quotes
 
 ## 4.7.0 - 2026-11-28
 

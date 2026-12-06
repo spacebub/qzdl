@@ -50,6 +50,7 @@ public:
     bool key(const ttk::Key &pressed) override;
     void hover(const ttk::Pointer &at) override;
     void leave() override;
+    [[nodiscard]] ttk::Cursor cursor_at(double x, double y) const override;
 
     bool advance(double now) override;
 

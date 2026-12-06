@@ -473,6 +473,9 @@ void LogDock::paint(const Painter &painter) {
                      over && _overShut ? palette.danger : palette.faint);
     }
 
+    // The panel slides out from under the outline rather than over it.
+    painter.push(BLRect{_box.x + 1.0, _box.y + 1.0, _box.w - 2.0, _box.h - 2.0});
+
     if (_slide.value() > 0.0F) {
         painter.fill(BLRect{_box.x + 1.0, _box.y + _strip, _box.w - 2.0, 1.0}, palette.border);
     }
@@ -497,6 +500,7 @@ void LogDock::paint(const Painter &painter) {
     }
 
     Widget::paint(painter);
+    painter.pop();
 }
 
 Cursor LogDock::cursor_at(const double x, const double y) const {
