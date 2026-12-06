@@ -71,10 +71,16 @@ void Canvas::resize(const int width, const int height) {
     _width = width;
     _height = height;
 
-    _surface.attach(width, height);
+    _surface.attach(static_cast<int>(width * _scale), static_cast<int>(height * _scale));
 
     _root->resize(width, height);
     _root->damage_all();
+}
+
+void Canvas::setScale(const double scale) {
+    _scale = scale;
+
+    resize(_width, _height);
 }
 
 double Canvas::tick(const double hz) {
@@ -134,7 +140,7 @@ std::size_t Canvas::frameAt(const double now) {
     _root->set_now(now);
     _root->advance(now);
 
-    const std::size_t painted = compose(*_root, _surface);
+    const std::size_t painted = compose(*_root, _surface, _scale);
 
     _surface.present();
 

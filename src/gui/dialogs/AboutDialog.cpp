@@ -21,6 +21,7 @@
 #include <string_view>
 #include <vector>
 
+#include "ttk/draw/Pixels.h"
 #include "ttk/toolkit/controls/Button.h"
 #include "ttk/toolkit/controls/GlyphButton.h"
 #include "ttk/toolkit/controls/Label.h"
@@ -203,7 +204,7 @@ void AboutDialog::sync() {
 }
 
 void AboutDialog::paint_over(const Painter &painter) {
-    const BLImage &mark = Mark::of(128);
+    const BLImage &mark = Mark::of(static_cast<int>(56.0 * Pixels::scale()));
 
     if (!mark.is_empty()) {
         const BLRect box = card()->box();

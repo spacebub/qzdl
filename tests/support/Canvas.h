@@ -83,6 +83,9 @@ public:
 
     void resize(int width, int height);
 
+    // Paints `scale` pixels to a unit of the tree, as on a display scaled by it. The surface grows to match.
+    void setScale(double scale);
+
     // Lays the tree out without painting.
     void settle();
 
@@ -108,6 +111,7 @@ private:
     int _width;
     int _height;
 
+    double _scale = 1.0;
     double _now = 0.0;
 };
 

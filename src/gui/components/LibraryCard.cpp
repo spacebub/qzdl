@@ -25,6 +25,7 @@
 
 #include "ttk/draw/Glyphs.h"
 #include "ttk/draw/Paint.h"
+#include "ttk/draw/Pixels.h"
 #include "ttk/draw/Theme.h"
 #include "ttk/draw/Typeface.h"
 #include "ttk/toolkit/Root.h"
@@ -71,6 +72,21 @@ bool samePixels(const BLImage &one, const BLImage &two) {
 
     return (one.get_data(&first) == BL_SUCCESS ? first.pixel_data : nullptr)
            == (two.get_data(&second) == BL_SUCCESS ? second.pixel_data : nullptr);
+}
+
+// The transform to window pixels while the context is on the grid of a scaled display, else the identity.
+BLMatrix2D gridOf(BLContext &context) {
+    return Pixels::Window(context).transform();
+}
+
+// The whole pixels of `grid` that `area` covers, and `pad` more on every side.
+BLRectI sheetOf(const BLMatrix2D &grid, const BLRect &area, const int pad) {
+    const BLPoint at = grid.map_point(area.x, area.y);
+
+    return BLRectI{static_cast<int>(std::floor(at.x)) - pad,
+                   static_cast<int>(std::floor(at.y)) - pad,
+                   static_cast<int>(std::ceil(area.w * grid.m00)) + 1 + (pad * 2),
+                   static_cast<int>(std::ceil(area.h * grid.m11)) + 1 + (pad * 2)};
 }
 
 // The light that follows the pointer at full strength, centred on the corner its
@@ -127,11 +143,11 @@ const Glow &glowOf(const double reach) {
     return kept.emplace(key, std::move(made)).first->second;
 }
 
-// The glow with its top left at `at`, inside the rounded `card`. Blitted where the
-// face is square, and filled through its outline only in the corners it reaches.
-void shine(BLContext &into, const Glow &glow, const BLPointI at, const BLRect &card) {
+// The glow with its top left at `at`, inside `card` rounded by `radius`. Blitted where
+// the face is square, and filled through its outline only in the corners it reaches.
+void shine(BLContext &into, const Glow &glow, const BLPointI at, const BLRect &card, const double radius) {
     const int side = glow.image.width();
-    const auto round = static_cast<int>(Theme::radius);
+    const auto round = static_cast<int>(radius);
     const auto left = static_cast<int>(std::lround(card.x));
     const auto top = static_cast<int>(std::lround(card.y));
     const auto right = static_cast<int>(std::lround(card.x + card.w));
@@ -168,8 +184,7 @@ void shine(BLContext &into, const Glow &glow, const BLPointI at, const BLRect &c
         into.save();
         into.clip_to_rect(BLRectI{corner.x, corner.y, round, round});
         into.translate(at.x, at.y);
-        into.fill_round_rect(
-                BLRect{card.x - at.x, card.y - at.y, card.w, card.h}, Theme::radius, Theme::radius, glow.fill);
+        into.fill_round_rect(BLRect{card.x - at.x, card.y - at.y, card.w, card.h}, radius, radius, glow.fill);
         into.restore();
     }
 }
@@ -316,7 +331,7 @@ BLRect LibraryCard::onScreen(const BLRect &part) const {
 
     // A turned pixel blends the texels either side of where it lands, and the
     // warp walks its rows in floats.
-    const Warp::Map map = turning(face());
+    const Warp::Map map = turning(face(), BLMatrix2D::make_identity());
     const BLPoint corners[] = {
             map.apply(BLPoint{edge.x - 1.0, edge.y - 1.0}),
             map.apply(BLPoint{edge.x + edge.w + 1.0, edge.y - 1.0}),
@@ -345,12 +360,13 @@ struct SpriteKey {
     BLImage shot;
     int wide;
     int tall;
+    double scale;
     bool playable;
     bool captioned;
 
     [[nodiscard]] bool same(const SpriteKey &other) const {
-        return wide == other.wide && tall == other.tall && playable == other.playable && captioned == other.captioned
-               && samePixels(shot, other.shot);
+        return wide == other.wide && tall == other.tall && scale == other.scale && playable == other.playable
+               && captioned == other.captioned && samePixels(shot, other.shot);
     }
 };
 
@@ -368,19 +384,23 @@ std::shared_ptr<CardSprites> drawSprites(const SpriteKey &key) {
     const bool playable = key.playable;
     const bool captioned = key.captioned;
     const bool drawn = !shot.is_empty();
+    const auto columns = static_cast<int>(std::lround(wide * key.scale));
+    const auto rows = static_cast<int>(std::lround(tall * key.scale));
     auto made = std::make_shared<CardSprites>();
 
-    if (made->rest.create(wide, tall, BL_FORMAT_PRGB32) != BL_SUCCESS
-        || made->lit.create(wide, tall, BL_FORMAT_PRGB32) != BL_SUCCESS) {
+    if (made->rest.create(columns, rows, BL_FORMAT_PRGB32) != BL_SUCCESS
+        || made->lit.create(columns, rows, BL_FORMAT_PRGB32) != BL_SUCCESS) {
         return nullptr;
     }
 
+    // Drawn in logical units over the window pixels the card covers.
     const BLRect whole{0.0, 0.0, static_cast<double>(wide), static_cast<double>(tall)};
+    const BLMatrix2D fit = BLMatrix2D::make_scaling(columns / whole.w, rows / whole.h);
 
     // The layers both sprites share.
     BLImage common;
 
-    if (common.create(wide, tall, BL_FORMAT_PRGB32) != BL_SUCCESS) {
+    if (common.create(columns, rows, BL_FORMAT_PRGB32) != BL_SUCCESS) {
         return nullptr;
     }
 
@@ -390,6 +410,7 @@ std::shared_ptr<CardSprites> drawSprites(const SpriteKey &key) {
         into.set_comp_op(BL_COMP_OP_SRC_COPY);
         into.fill_all(BLRgba32(0x00000000));
         into.set_comp_op(BL_COMP_OP_SRC_OVER);
+        into.set_transform(fit);
 
         BLGradient down = Paint::down(whole);
 
@@ -440,7 +461,7 @@ std::shared_ptr<CardSprites> drawSprites(const SpriteKey &key) {
     }
 
     // The two states, which differ only in the ember's strength and the dim.
-    const BLRectI slice{0, 0, wide, tall};
+    const BLRectI slice{0, 0, columns, rows};
 
     for (int state = 0; state < 2; ++state) {
         BLImage &into_image = state == 0 ? made->rest : made->lit;
@@ -451,6 +472,7 @@ std::shared_ptr<CardSprites> drawSprites(const SpriteKey &key) {
         into.set_comp_op(BL_COMP_OP_SRC_COPY);
         into.blit_image(BLPoint{0.0, 0.0}, common, slice);
         into.set_comp_op(BL_COMP_OP_SRC_OVER);
+        into.set_transform(fit);
 
         const double reach = std::max(whole.w, whole.h) * 0.95;
         const BLPoint middle{whole.w * 0.3, whole.h * 1.05};
@@ -502,15 +524,18 @@ std::shared_ptr<const CardSprites> spritesFor(SpriteKey key) {
 
 void LibraryCard::ground(const int wide, const int tall) {
     const BLImage shot = artwork ? artwork(artKey) : BLImage();
+    const double scale = Pixels::scale();
 
-    if (_sprites != nullptr && _groundWide == wide && _groundTall == tall && _groundArt == artKey
-        && samePixels(_groundShot, shot) && _groundPlayable == playable && _groundCaptioned == !caption.empty()) {
+    if (_sprites != nullptr && _groundWide == wide && _groundTall == tall && _groundScale == scale
+        && _groundArt == artKey && samePixels(_groundShot, shot) && _groundPlayable == playable
+        && _groundCaptioned == !caption.empty()) {
         return;
     }
 
     ++_grounds;
     _groundWide = wide;
     _groundTall = tall;
+    _groundScale = scale;
     _groundArt = artKey;
     _groundShot = shot;
     _groundPlayable = playable;
@@ -525,6 +550,7 @@ void LibraryCard::ground(const int wide, const int tall) {
             .shot = shot,
             .wide = wide,
             .tall = tall,
+            .scale = scale,
             .playable = playable,
             .captioned = !caption.empty(),
     });
@@ -569,33 +595,40 @@ void LibraryCard::paintArt(const Painter &painter, const BLRect &box) {
     // The art is drawn as a pattern under the face's own outline rather than cut
     // out of a sprite: a mask leaves whatever the face painted showing through the
     // corner it chipped away, and it has to be the ground behind the card there.
-    _shape.clear();
-    _shape.move_to(box.x, box.y + box.h);
-    _shape.line_to(box.x, box.y + Theme::radius);
-    _shape.arc_quadrant_to(box.x, box.y, box.x + Theme::radius, box.y);
-    _shape.line_to(box.x + box.w - Theme::radius, box.y);
-    _shape.arc_quadrant_to(box.x + box.w, box.y, box.x + box.w, box.y + Theme::radius);
-    _shape.line_to(box.x + box.w, box.y + box.h);
-    _shape.close();
+    {
+        BLContext &into = painter.context();
+        const Pixels::Window window(into);
+        const BLRect place = window.box(box);
+        const double radius = Theme::radius * window.factor();
 
-    BLMatrix2D at = BLMatrix2D::make_translation(box.x, box.y);
+        _shape.clear();
+        _shape.move_to(place.x, place.y + place.h);
+        _shape.line_to(place.x, place.y + radius);
+        _shape.arc_quadrant_to(place.x, place.y, place.x + radius, place.y);
+        _shape.line_to(place.x + place.w - radius, place.y);
+        _shape.arc_quadrant_to(place.x + place.w, place.y, place.x + place.w, place.y + radius);
+        _shape.line_to(place.x + place.w, place.y + place.h);
+        _shape.close();
 
-    at.scale(box.w / _sprites->rest.width(), box.h / _sprites->rest.height());
+        BLMatrix2D at = BLMatrix2D::make_translation(place.x, place.y);
 
-    _restFill.set_image(_sprites->rest);
-    _restFill.set_extend_mode(BL_EXTEND_MODE_PAD);
-    _restFill.set_transform(at);
+        at.scale(place.w / _sprites->rest.width(), place.h / _sprites->rest.height());
 
-    painter.context().fill_path(_shape, _restFill);
+        _restFill.set_image(_sprites->rest);
+        _restFill.set_extend_mode(BL_EXTEND_MODE_PAD);
+        _restFill.set_transform(at);
 
-    if (lit > 0.0) {
-        _litFill.set_image(_sprites->lit);
-        _litFill.set_extend_mode(BL_EXTEND_MODE_PAD);
-        _litFill.set_transform(at);
+        into.fill_path(_shape, _restFill);
 
-        painter.context().set_global_alpha(lit);
-        painter.context().fill_path(_shape, _litFill);
-        painter.context().set_global_alpha(1.0);
+        if (lit > 0.0) {
+            _litFill.set_image(_sprites->lit);
+            _litFill.set_extend_mode(BL_EXTEND_MODE_PAD);
+            _litFill.set_transform(at);
+
+            into.set_global_alpha(lit);
+            into.fill_path(_shape, _litFill);
+            into.set_global_alpha(1.0);
+        }
     }
 
     // Type stays sharp over a stretched sprite, and the art is dark in both shades.
@@ -759,19 +792,24 @@ void LibraryCard::paintShadow(const Painter &painter, const BLRect &card) const 
     const double blur = std::round((BLUR_REST + ((BLUR_LIT - BLUR_REST) * lit)) / 2.0) * 2.0;
     const double drop = DROP_REST + ((DROP_LIT - DROP_REST) * lit);
 
-    const BLImage &cast = Paint::shadow(static_cast<int>(std::lround(_box.w)),
-                                        static_cast<int>(std::lround(_box.h)),
-                                        Theme::radius,
-                                        blur,
+    BLContext &into = painter.context();
+    const Pixels::Window window(into);
+    const double scale = window.factor();
+
+    const BLImage &cast = Paint::shadow(static_cast<int>(std::lround(_box.w * scale)),
+                                        static_cast<int>(std::lround(_box.h * scale)),
+                                        Theme::radius * scale,
+                                        blur * scale,
                                         Theme::alpha(Theme::palette().shadow, CAST));
 
     if (cast.is_empty()) {
         return;
     }
 
-    const double out = Paint::bleed(blur);
+    const double out = Paint::bleed(blur * scale);
+    const BLPoint at = window.point(BLPoint{card.x, card.y + std::round(drop)});
 
-    painter.context().blit_image(BLPoint{card.x - out, card.y - out + std::round(drop)}, cast);
+    into.blit_image(BLPoint{at.x - out, at.y - out}, cast);
 }
 
 LibraryCard::Still LibraryCard::stillOf(const BLRectI &sheet) const {
@@ -803,11 +841,8 @@ bool LibraryCard::stillMatches(const Still &mark, const BLRectI &sheet) const {
 }
 
 void LibraryCard::paintStill(const Painter &painter, const BLRect &card) {
-    const BLRect area = spread(card);
-    const BLRectI sheet{static_cast<int>(std::floor(area.x)),
-                        static_cast<int>(std::floor(area.y)),
-                        static_cast<int>(std::ceil(area.w)) + 1,
-                        static_cast<int>(std::ceil(area.h)) + 1};
+    const BLMatrix2D grid = gridOf(painter.context());
+    const BLRectI sheet = sheetOf(grid, spread(card), 0);
 
     if (!stillMatches(_stillMark, sheet) || _still.is_empty()) {
         if ((_still.width() != sheet.w || _still.height() != sheet.h)
@@ -821,9 +856,8 @@ void LibraryCard::paintStill(const Painter &painter, const BLRect &card) {
         BLContext into(_still);
 
         into.clear_all();
-        into.translate(-sheet.x, -sheet.y);
 
-        const Painter &flat = sheetPainter(painter, into, sheet);
+        const Painter &flat = sheetPainter(painter, into, grid, sheet);
 
         paintShadow(flat, card);
         paintFace(flat, card);
@@ -831,28 +865,31 @@ void LibraryCard::paintStill(const Painter &painter, const BLRect &card) {
         into.end();
 
         _stillMark = stillOf(sheet);
-        _stillAt = BLPoint{static_cast<double>(sheet.x), static_cast<double>(sheet.y)};
-    } else if (_stillAt.x != sheet.x || _stillAt.y != sheet.y) {
+        _stillAt = BLPoint{card.x, card.y};
+    } else if (_stillAt.x != card.x || _stillAt.y != card.y) {
         // The pill and the badge mark were placed when the image was made. A
         // scroll since has moved the card under them.
-        const double dx = sheet.x - _stillAt.x;
-        const double dy = sheet.y - _stillAt.y;
+        const double dx = card.x - _stillAt.x;
+        const double dy = card.y - _stillAt.y;
 
         _statePill.x += dx;
         _statePill.y += dy;
         _badgeRow.shift(dx, dy);
 
-        _stillAt = BLPoint{static_cast<double>(sheet.x), static_cast<double>(sheet.y)};
+        _stillAt = BLPoint{card.x, card.y};
     }
 
     // The face is opaque in either shade, so it is copied rather than blended,
-    // from 4 pixels in where the rounding of its corners cannot reach.
-    const int left = static_cast<int>(std::ceil(card.x + 4.0)) - sheet.x;
-    const int top = static_cast<int>(std::ceil(card.y + 4.0)) - sheet.y;
-    const int right = static_cast<int>(std::floor(card.x + card.w - 4.0)) - sheet.x;
-    const int bottom = static_cast<int>(std::floor(card.y + card.h - 4.0)) - sheet.y;
+    // from 4 units in where the rounding of its corners cannot reach.
+    const BLPoint near = grid.map_point(card.x + 4.0, card.y + 4.0);
+    const BLPoint far = grid.map_point(card.x + card.w - 4.0, card.y + card.h - 4.0);
+    const int left = static_cast<int>(std::ceil(near.x)) - sheet.x;
+    const int top = static_cast<int>(std::ceil(near.y)) - sheet.y;
+    const int right = static_cast<int>(std::floor(far.x)) - sheet.x;
+    const int bottom = static_cast<int>(std::floor(far.y)) - sheet.y;
 
     BLContext &into = painter.context();
+    const Pixels::Window window(into);
 
     const auto lay = [&](const BLRectI &part) {
         into.blit_image(BLPointI{sheet.x + part.x, sheet.y + part.y}, _still, part);
@@ -898,15 +935,21 @@ void LibraryCard::paintSheen(const Painter &painter, const BLRect &card) {
     // A light that follows the pointer, over everything but the badges. Its strength
     // goes with the lift, so the full light laid down at the lift is the same light.
     if (lit > 0.0) {
-        if (const Glow &glow = glowOf(card.w * 0.62); !glow.image.is_empty()) {
-            const int half = glow.image.width() / 2;
+        BLContext &into = painter.context();
+        const Pixels::Window window(into);
+        const double scale = window.factor();
 
-            painter.context().set_global_alpha(lit);
-            shine(painter.context(),
+        if (const Glow &glow = glowOf(card.w * 0.62 * scale); !glow.image.is_empty()) {
+            const int half = glow.image.width() / 2;
+            const BLPoint at = window.point(BLPoint{_glowX, _glowY});
+
+            into.set_global_alpha(lit);
+            shine(into,
                   glow,
-                  BLPointI{static_cast<int>(std::lround(_glowX)) - half, static_cast<int>(std::lround(_glowY)) - half},
-                  card);
-            painter.context().set_global_alpha(1.0);
+                  BLPointI{static_cast<int>(std::lround(at.x)) - half, static_cast<int>(std::lround(at.y)) - half},
+                  window.box(card),
+                  Theme::radius * scale);
+            into.set_global_alpha(1.0);
         }
     }
 
@@ -947,8 +990,9 @@ BLPoint LibraryCard::turned(const BLPoint at, const BLPoint middle) const {
     return BLPoint{middle.x + (x * near), middle.y + (y * near)};
 }
 
-Warp::Map LibraryCard::turning(const BLRect &card) const {
-    const BLPoint middle{card.x + (card.w / 2.0), card.y + (card.h / 2.0)};
+Warp::Map LibraryCard::turning(const BLRect &card, const BLMatrix2D &grid) const {
+    const BLPoint middle = grid.map_point(card.x + (card.w / 2.0), card.y + (card.h / 2.0));
+    const double eye = EYE * grid.m00;
     const double beta = _tiltX * TILT;
     const double alpha = -_tiltY * TILT;
     const double cb = std::cos(beta);
@@ -958,7 +1002,7 @@ Warp::Map LibraryCard::turning(const BLRect &card) const {
 
     // turned() in homogeneous form, about the middle: the rotation and the
     // perspective divide as one matrix on (u, v, 1).
-    Warp::Map map{{{EYE * cb, 0.0, 0.0}, {EYE * sb * sa, EYE * ca, 0.0}, {-sb * ca, sa, EYE}}};
+    Warp::Map map{{{eye * cb, 0.0, 0.0}, {eye * sb * sa, eye * ca, 0.0}, {-sb * ca, sa, eye}}};
 
     // The middle put back on the way out, which adds it to the divided rows, and
     // taken off on the way in, which folds it into the constant column.
@@ -974,17 +1018,25 @@ Warp::Map LibraryCard::turning(const BLRect &card) const {
     return map;
 }
 
-const Painter &LibraryCard::sheetPainter(const Painter &painter, BLContext &into, const BLRectI &sheet) {
+const Painter &
+LibraryCard::sheetPainter(const Painter &painter, BLContext &into, const BLMatrix2D &grid, const BLRectI &sheet) {
     if (!_sheetPainter || &_sheetPainter->type() != &painter.type()) {
         _sheetPainter.emplace(painter.type());
     }
 
-    _sheetPainter->aim(into, sheet);
+    BLMatrix2D at = grid;
+
+    at.m20 -= sheet.x;
+    at.m21 -= sheet.y;
+    into.set_transform(at);
+
+    // The painter culls in logical units, against all the card can cast.
+    _sheetPainter->aim(into, sheetOf(BLMatrix2D::make_identity(), spread(face()), 1));
 
     return *_sheetPainter;
 }
 
-void LibraryCard::keepBody(const Painter &painter, const BLRect &card, const BLRectI &sheet) {
+void LibraryCard::keepBody(const Painter &painter, const BLRect &card, const BLMatrix2D &grid, const BLRectI &sheet) {
     const BLRectI whole{0, 0, sheet.w, sheet.h};
 
     if (_base.width() != sheet.w || _base.height() != sheet.h || card.x != _faceMark.x || card.y != _faceMark.y
@@ -993,9 +1045,8 @@ void LibraryCard::keepBody(const Painter &painter, const BLRect &card, const BLR
             BLContext into(_sheet);
 
             into.clear_all();
-            into.translate(-sheet.x, -sheet.y);
 
-            paintFace(sheetPainter(painter, into, sheet), card);
+            paintFace(sheetPainter(painter, into, grid, sheet), card);
 
             into.end();
 
@@ -1005,9 +1056,8 @@ void LibraryCard::keepBody(const Painter &painter, const BLRect &card, const BLR
         BLContext into(_base);
 
         into.clear_all();
-        into.translate(-sheet.x, -sheet.y);
 
-        paintBody(sheetPainter(painter, into, sheet), card);
+        paintBody(sheetPainter(painter, into, grid, sheet), card);
 
         into.end();
 
@@ -1023,18 +1073,15 @@ void LibraryCard::keepBody(const Painter &painter, const BLRect &card, const BLR
     into.set_comp_op(BL_COMP_OP_SRC_COPY);
     into.blit_image(BLPoint{0.0, 0.0}, _base);
     into.set_comp_op(BL_COMP_OP_SRC_OVER);
-    into.translate(-sheet.x, -sheet.y);
 
-    paintSheen(sheetPainter(painter, into, sheet), card);
+    paintSheen(sheetPainter(painter, into, grid, sheet), card);
 
     into.end();
 }
 
 void LibraryCard::paintTurned(const Painter &painter, const BLRect &card) {
-    const BLRectI sheet{static_cast<int>(std::floor(card.x)) - 1,
-                        static_cast<int>(std::floor(card.y)) - 1,
-                        static_cast<int>(std::ceil(card.w)) + 3,
-                        static_cast<int>(std::ceil(card.h)) + 3};
+    const BLMatrix2D grid = gridOf(painter.context());
+    const BLRectI sheet = sheetOf(grid, card, 1);
 
     if ((_sheet.width() != sheet.w || _sheet.height() != sheet.h)
         && _sheet.create(sheet.w, sheet.h, BL_FORMAT_PRGB32) != BL_SUCCESS) {
@@ -1056,16 +1103,15 @@ void LibraryCard::paintTurned(const Painter &painter, const BLRect &card) {
         BLContext into(_sheet);
 
         into.clear_all();
-        into.translate(-sheet.x, -sheet.y);
 
-        paintFace(sheetPainter(painter, into, sheet), card);
+        paintFace(sheetPainter(painter, into, grid, sheet), card);
 
         into.end();
     } else {
-        keepBody(painter, card, sheet);
+        keepBody(painter, card, grid, sheet);
     }
 
-    const Warp::Map map = turning(card);
+    const Warp::Map map = turning(card, grid);
 
     // The window pixels the turned sheet can reach, cut to what is being repainted.
     const BLPoint corners[] = {
@@ -1088,10 +1134,12 @@ void LibraryCard::paintTurned(const Painter &painter, const BLRect &card) {
     }
 
     const BLRectI &clip = painter.clip();
-    const int x0 = std::max(clip.x, static_cast<int>(std::floor(left)) - 1);
-    const int y0 = std::max(clip.y, static_cast<int>(std::floor(top)) - 1);
-    const int x1 = std::min(clip.x + clip.w, static_cast<int>(std::ceil(right)) + 1);
-    const int y1 = std::min(clip.y + clip.h, static_cast<int>(std::ceil(bottom)) + 1);
+    const BLPoint from = grid.map_point(clip.x, clip.y);
+    const BLPoint to = grid.map_point(clip.x + clip.w, clip.y + clip.h);
+    const int x0 = std::max(static_cast<int>(std::floor(from.x)), static_cast<int>(std::floor(left)) - 1);
+    const int y0 = std::max(static_cast<int>(std::floor(from.y)), static_cast<int>(std::floor(top)) - 1);
+    const int x1 = std::min(static_cast<int>(std::ceil(to.x)), static_cast<int>(std::ceil(right)) + 1);
+    const int y1 = std::min(static_cast<int>(std::ceil(to.y)), static_cast<int>(std::ceil(bottom)) + 1);
 
     if (x1 <= x0 || y1 <= y0) {
         return;
@@ -1105,6 +1153,8 @@ void LibraryCard::paintTurned(const Painter &painter, const BLRect &card) {
 
         return;
     }
+
+    const Pixels::Window window(painter.context());
 
     painter.context().blit_image(BLPointI{area.x, area.y}, _warped, BLRectI{0, 0, area.w, area.h});
 }
