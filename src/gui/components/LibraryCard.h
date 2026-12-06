@@ -165,8 +165,8 @@ private:
     // Where a point of the face lands once the card is turned.
     [[nodiscard]] BLPoint turned(BLPoint at, BLPoint middle) const;
 
-    // The same turn as a map, from window pixels to window pixels.
-    [[nodiscard]] Warp::Map turning(const BLRect &card) const;
+    // The same turn as a map, on the pixels `grid` maps the logical ones to.
+    [[nodiscard]] Warp::Map turning(const BLRect &card, const BLMatrix2D &grid) const;
 
     // How paint() lays the card down: one kept image, the face drawn flat, or the face turned.
     enum class Pose : std::uint8_t {
@@ -276,11 +276,13 @@ private:
         double y = 0.0;
     };
 
-    // The one painter every offscreen sheet is drawn with, aimed at `into`.
-    const ttk::Painter &sheetPainter(const ttk::Painter &painter, BLContext &into, const BLRectI &sheet);
+    // The one painter every offscreen sheet is drawn with, aimed at `into` so it draws as
+    // the window would, with the pixels of `grid` at `sheet` at its top left.
+    const ttk::Painter &
+    sheetPainter(const ttk::Painter &painter, BLContext &into, const BLMatrix2D &grid, const BLRectI &sheet);
 
     // Paints the sheet as a kept body with the sheen over it.
-    void keepBody(const ttk::Painter &painter, const BLRect &card, const BLRectI &sheet);
+    void keepBody(const ttk::Painter &painter, const BLRect &card, const BLMatrix2D &grid, const BLRectI &sheet);
 
     Face _faceMark;
 
@@ -297,6 +299,7 @@ private:
     BLImage _groundShot;
     int _groundWide = 0;
     int _groundTall = 0;
+    double _groundScale = 1.0;
     bool _groundPlayable = false;
     bool _groundCaptioned = false;
     bool _drawn = false;

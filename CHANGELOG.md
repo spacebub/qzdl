@@ -33,6 +33,8 @@
 - Dragging a profile into or out of the last library group no longer leaves a ghost of the New
   profile tile behind
 - The Map list no longer shows broken names, such as "ROSTUFF, for mods that put map names in quotes
+- The window follows the display scale on Linux and Windows, fractional scales included. It is sharp
+  and the normal size, instead of blurry or tiny (#16)
 
 ## 4.7.0 - 2026-11-28
 

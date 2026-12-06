@@ -16,12 +16,14 @@
  */
 
 #include <algorithm>
+#include <cmath>
 #include <functional>
 #include <utility>
 #include <vector>
 
 #include "ttk/draw/Glyphs.h"
 #include "ttk/draw/Paint.h"
+#include "ttk/draw/Pixels.h"
 #include "ttk/draw/Theme.h"
 #include "ttk/draw/Typeface.h"
 #include "ttk/toolkit/Root.h"
@@ -348,8 +350,15 @@ void ProfileChooser::paint(const Painter &painter) {
 
     painter.round(thumb, Theme::radiusSmall, Cards::artMiddle);
 
+    if (!_thumb.is_empty() && _thumb.width() != std::lround(THUMB_WIDE * Pixels::scale())) {
+        cutThumb();
+    }
+
     if (!_thumb.is_empty()) {
-        painter.context().blit_image(BLPoint{thumb.x, thumb.y}, _thumb);
+        const Pixels::Window window(painter.context());
+        const BLRect at = window.box(thumb);
+
+        painter.context().blit_image(BLPoint{at.x, at.y}, _thumb);
     }
 
     const double left = thumb.x + thumb.w + 14.0;
@@ -468,15 +477,22 @@ void ProfileChooser::show() {
 }
 
 void ProfileChooser::cutThumb() {
+    const double scale = Pixels::scale();
+
     _thumb.reset();
 
-    if (_shot.is_empty() || _thumb.create(THUMB_WIDE, THUMB_TALL, BL_FORMAT_PRGB32) != BL_SUCCESS) {
+    if (_shot.is_empty()
+        || _thumb.create(static_cast<int>(std::lround(THUMB_WIDE * scale)),
+                         static_cast<int>(std::lround(THUMB_TALL * scale)),
+                         BL_FORMAT_PRGB32)
+                   != BL_SUCCESS) {
         return;
     }
 
     BLContext into(_thumb);
 
     into.clear_all();
+    into.scale(scale);
     Paint::cover(into, BLRect{0.0, 0.0, THUMB_WIDE, THUMB_TALL}, _shot, Theme::radiusSmall);
 }
 
