@@ -15,6 +15,7 @@
  * along with this program. If not, see <http://www.gnu.org/licenses/>.
  */
 
+#include <cstddef>
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
@@ -486,6 +487,32 @@ void Profile_toggleGameplay(benchmark::State &state) {
 }
 
 BENCHMARK(Profile_toggleGameplay);
+
+// The same fold sliding at 280 Hz, every frame to its end, with the page below it moving each frame.
+void Profile_slideGameplay(benchmark::State &state) {
+    bench::Rig &rig = gameplay(false);
+    ttk::Root &root = rig.ui();
+    bool open = false;
+    std::size_t painted = 0;
+    std::size_t frames = 0;
+
+    for ([[maybe_unused]] const auto step : state) {
+        open = !open;
+
+        rig.config().panels().setGameplayOpen(open);
+        rig.sync();
+
+        for (int frame = 0; frame < 120 && root.busy(); ++frame) {
+            painted += rig.canvas().frameAt(rig.canvas().tick());
+            ++frames;
+        }
+    }
+
+    state.counters["frames"] = static_cast<double>(frames) / static_cast<double>(state.iterations());
+    state.counters["pixels"] = frames == 0 ? 0.0 : static_cast<double>(painted) / static_cast<double>(frames);
+}
+
+BENCHMARK(Profile_slideGameplay)->Unit(benchmark::kMicrosecond);
 
 // Typing a word by hand, which parses it and rebuilds the command preview per keystroke.
 void Profile_typeFlag(benchmark::State &state) {

@@ -595,7 +595,8 @@ void LogDock::leave() {
 bool LogDock::advance(const double now) {
     _slide.advance(now);
     _fold->turn(180.0 * (1.0 - _slide.value()));
-    root()->relayout();
+    _fold->invalidate();
+    root()->reflow();
 
     if (_slide.live()) {
         return true;

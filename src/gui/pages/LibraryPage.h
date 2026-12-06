@@ -60,6 +60,11 @@ public:
 
     [[nodiscard]] static bool profiles();
 
+protected:
+    // The page paints nothing of its own but the drop mark, shown only while files are dragged over it, and each
+    // child repaints where it moved.
+    void repaint_moved(const BLRect & /*was*/) const override {}
+
 private:
     // The scrolled part: the cards, the tile that adds one, and what is said when
     // a filter matches nothing.

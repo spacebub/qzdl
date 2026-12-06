@@ -15,7 +15,10 @@
  * along with this program. If not, see <http://www.gnu.org/licenses/>.
  */
 
+#include <algorithm>
+#include <cstdint>
 #include <string>
+#include <vector>
 
 #include <gtest/gtest.h>
 
@@ -137,7 +140,34 @@ TEST_F(FrameTest, OpeningTheDockRepaintsLikeAFullFrame) {
     dock();
     rig().turn();
 
-    EXPECT_TRUE(canvas().matchesFull());
+    const parts::Ink off = parts::mismatch(canvas());
+
+    EXPECT_EQ(off.pixels, 0U) << off;
+}
+
+// Every frame of the slide both ways, each of which repaints only what moved.
+TEST_F(FrameTest, TheSlidingDockLeavesNoPixelsBehind) {
+    rig().runs().refused("game:Doom", "Doom", "No such file.");
+
+    for (const bool open : {true, false}) {
+        if (open) {
+            rig().runs().show("game:Doom");
+        } else {
+            rig().runs().hide();
+        }
+
+        rig().turn();
+
+        for (int frame = 0; frame < 80; ++frame) {
+            canvas().frameAt(canvas().tick(280.0));
+
+            const std::vector<std::uint32_t> partial = canvas().pixels();
+
+            canvas().repaint();
+
+            ASSERT_TRUE(std::ranges::equal(partial, canvas().pixels(), parts::sameInk)) << open << ", frame " << frame;
+        }
+    }
 }
 
 TEST_F(FrameTest, FoldingTheDockRepaintsLikeAFullFrame) {

@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- Profile sections and the bar at the bottom of the window repaint far less as they slide
+
 ## 4.7.1 - 2026-12-06
 
 ### Added

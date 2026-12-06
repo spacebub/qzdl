@@ -185,6 +185,39 @@ void Frame_relayout(benchmark::State &state) {
 
 BENCHMARK(Frame_relayout);
 
+// The run bar sliding open over a refused launch and folding again at 280 Hz, every frame to its end.
+void Frame_slideDock(benchmark::State &state) {
+    bench::Rig &rig = window(State::Page::Profile);
+    ttk::Root &root = rig.ui();
+    bool open = false;
+    std::size_t painted = 0;
+    std::size_t frames = 0;
+
+    rig.runs().refused("game:Doom", "Doom", "No such file.");
+
+    for ([[maybe_unused]] const auto step : state) {
+        open = !open;
+
+        if (open) {
+            rig.runs().show("game:Doom");
+        } else {
+            rig.runs().hide();
+        }
+
+        rig.sync();
+
+        for (int frame = 0; frame < 120 && root.busy(); ++frame) {
+            painted += rig.canvas().frameAt(rig.canvas().tick());
+            ++frames;
+        }
+    }
+
+    state.counters["frames"] = static_cast<double>(frames) / static_cast<double>(state.iterations());
+    state.counters["pixels"] = frames == 0 ? 0.0 : static_cast<double>(painted) / static_cast<double>(frames);
+}
+
+BENCHMARK(Frame_slideDock)->Unit(benchmark::kMicrosecond);
+
 // Taking the damage list, which is merged and clipped on the way out.
 void Frame_takeDamage(benchmark::State &state) {
     bench::Rig &rig = window(State::Page::Library);
