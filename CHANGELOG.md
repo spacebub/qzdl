@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- The Map list no longer shows broken names, such as "ROSTUFF, for mods that put map names in quotes
+
 ## 4.7.1 - 2026-12-06
 
 ### Added

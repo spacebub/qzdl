@@ -118,22 +118,26 @@ TEST_F(LibPk3Test, OnlyWadAndMapFilesInTheMapsDirectoryAreMaps) {
     EXPECT_TRUE(pk3.readable());
 }
 
-TEST_F(LibPk3Test, MapinfoLinesNameMaps) {
+TEST_F(LibPk3Test, MapinfoBlocksNameMaps) {
     LibPk3 pk3(zip({
             {
                     .name = "mapinfo.txt",
                     .bytes = "map MAP01 \"Entryway\"\n"
+                             "next MAP02\n"
                              "  map\tE1M1 lookup \"HUSTR_E1M1\"\r\n"
                              "MAP map05 {\n"
-                             "mapname MAP09\n"
-                             "defaultmap\n"
-                             "map\n"
+                             "next = \"MAP09\"\n"
+                             "}\n"
+                             "gameinfo { titlemap = \"MAP12\" }\n"
+                             "defaultmap {}\n"
+                             "map \"TitleMap\" \"Title\" {}\n"
                              "// map MAP10\n"
+                             "/* map MAP10 */\n"
                              "map MAP11",
             },
     }));
 
-    EXPECT_EQ(pk3.mapNames(), (Names{"MAP01", "E1M1", "MAP05", "MAP11"}));
+    EXPECT_EQ(pk3.mapNames(), (Names{"MAP01", "E1M1", "MAP05", "TITLEMAP", "MAP11"}));
 }
 
 TEST_F(LibPk3Test, MapinfoNamesFollowTheMapsDirectory) {

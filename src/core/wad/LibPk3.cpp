@@ -24,6 +24,7 @@
 #include "ttk/system/Text.h"
 
 #include "core/wad/LibPk3.h"
+#include "core/wad/Script.h"
 #include "core/wad/Wad.h"
 #include "external/miniz/miniz.h"
 
@@ -68,38 +69,26 @@ Entry split(const std::string_view path) {
     return entry;
 }
 
-constexpr std::string_view BLANKS = " \t\r\n\f\v";
-
-std::string_view trimmed(const std::string_view text) {
-    const size_t first = text.find_first_not_of(BLANKS);
-
-    return first == std::string_view::npos ? std::string_view()
-                                           : text.substr(first, text.find_last_not_of(BLANKS) - first + 1);
-}
-
-// The name off a "map NAME ..." MAPINFO line.
-std::string_view mapFromLine(const std::string_view line) {
-    std::string_view rest = trimmed(line);
-
-    if (rest.size() < 4 || !Text::iequals(rest.substr(0, 3), "map") || !BLANKS.contains(rest[3])) {
-        return {};
-    }
-
-    rest.remove_prefix(4);
-
-    const size_t first = rest.find_first_not_of(BLANKS);
-
-    if (first == std::string_view::npos) {
-        return {};
-    }
-
-    rest.remove_prefix(first);
-
-    return rest.substr(0, std::min(rest.find_first_of(BLANKS), rest.size()));
-}
-
 std::string lumpName(const std::string_view name) {
     return Text::upper(name.substr(0, std::min<size_t>(name.size(), 8)));
+}
+
+// The names of the "map NAME" blocks of a MAPINFO.
+void mapsOf(const std::string_view mapinfo, std::vector<std::string> &names) {
+    Script script(mapinfo, Script::Mode::zdoom);
+    int depth = 0;
+
+    while (script.next()) {
+        if (script.is("{")) {
+            // ZDoom reads the rest in C mode once it meets the first brace.
+            script.mode(Script::Mode::c);
+            ++depth;
+        } else if (script.is("}")) {
+            depth = std::max(depth - 1, 0);
+        } else if (depth == 0 && script.is("map") && script.next()) {
+            names.push_back(lumpName(script.token()));
+        }
+    }
 }
 
 std::string extract(LibPk3::Zip *held, const mz_uint index) {
@@ -323,22 +312,7 @@ std::vector<std::string> LibPk3::mapNames() {
 
     names.insert(names.end(), found.nested.begin(), found.nested.end());
 
-    const std::string text = mapInfo();
-
-    for (size_t at = 0; at < text.size();) {
-        const size_t end = text.find('\n', at);
-        const std::string_view line = std::string_view(text).substr(at, end == std::string::npos ? end : end - at);
-
-        if (const std::string_view named = mapFromLine(line); !named.empty()) {
-            names.push_back(lumpName(named));
-        }
-
-        if (end == std::string::npos) {
-            break;
-        }
-
-        at = end + 1;
-    }
+    mapsOf(mapInfo(), names);
 
     return names;
 }
