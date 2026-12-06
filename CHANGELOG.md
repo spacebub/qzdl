@@ -5,6 +5,7 @@
 ### Fixed
 
 - The Map list no longer shows broken names, such as "ROSTUFF, for mods that put map names in quotes
+- Profile sections slide smoothly to their new size and stay in view
 
 ## 4.7.1 - 2026-12-06
 
