@@ -15,6 +15,7 @@
  * along with this program. If not, see <http://www.gnu.org/licenses/>.
  */
 
+#include <algorithm>
 #include <array>
 #include <fstream>
 #include <string>
@@ -54,6 +55,31 @@ constexpr std::array GAMES = std::to_array<Game>({
         {"Freedoom: Phase 2", "freedoom2.wad"},
         {"Chex Quest", "chex.wad"},
         {"HacX", "hacx.wad"},
+});
+
+struct Mod {
+    std::string_view file;
+    int maps;
+};
+
+// A WAD holds `maps` maps. A PK3 is the corpus zip.
+constexpr std::array MODS = std::to_array<Mod>({
+        {"maps/scythe.wad", 32},
+        {"maps/sunlust.wad", 32},
+        {"maps/valiant.wad", 32},
+        {"maps/episodes/btsx-e1.wad", 9},
+        {"maps/episodes/eviternity-e2.wad", 9},
+        {"maps/singles/the-crypt.wad", 1},
+        {"maps/singles/outpost.wad", 1},
+        {"maps/singles/refinery.wad", 1},
+        {"gameplay/smooth-weapons.pk3", 0},
+        {"gameplay/nashgore.pk3", 0},
+        {"gameplay/autoaim-off.wad", 1},
+        {"music/metal-midi.wad", 1},
+        {"music/sc55.pk3", 0},
+        {"hud.pk3", 0},
+        {"brightmaps.pk3", 0},
+        {"widescreen.wad", 1},
 });
 
 struct Stub {
@@ -112,10 +138,11 @@ exit 0
 
 namespace pgo {
 
-World::World() : _addons(tests::Corpus::addons(16)) {
+World::World() {
     const fs::path &root = tests::Sandbox::root();
 
     _gamesDirectory = root / "games";
+    _modsDirectory = root / "mods";
 
     // Copies rather than links, so each game is a file of its own to the readers and
     // the art cache.
@@ -129,6 +156,17 @@ World::World() : _addons(tests::Corpus::addons(16)) {
 
         _games.push_back({.name = std::string(game.name), .file = ttk::Format::from_path(file)});
     }
+
+    for (const Mod &mod : MODS) {
+        const fs::path file = _modsDirectory / mod.file;
+
+        write(file, mod.file.ends_with(".pk3") ? pk3 : slurp(tests::Corpus::pwad(mod.maps)));
+
+        _addons.push_back(ttk::Format::from_path(file));
+    }
+
+    // Left out of the rows, as the browser shows only what a port loads.
+    write(_modsDirectory / "maps" / "readme.txt", "Doom maps");
 
     for (const Stub &engine : ENGINES) {
         const fs::path file = root / "ports" / engine.directory / engine.file;
@@ -193,7 +231,10 @@ Config World::config(const int profiles, const int filesPerProfile) const {
         profile.config = "profile" + std::to_string(at) + ".ini";
         profile.set(Switch::captureOutput, at % 3 == 0);
 
-        for (int file = 0; file < filesPerProfile && std::cmp_less(file, _addons.size()); ++file) {
+        // A DOS port loads a few maps from one folder, as DOSBox mounts only so many.
+        const int files = profile.engine == ENGINES[DOS].name ? std::min(filesPerProfile, 3) : filesPerProfile;
+
+        for (int file = 0; file < files && std::cmp_less(file, _addons.size()); ++file) {
             profile.files.push_back({.file = _addons[static_cast<size_t>(file)], .enabled = file % 12 != 0});
         }
 

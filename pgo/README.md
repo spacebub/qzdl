@@ -100,12 +100,12 @@ source moves.
 
 ## What a sitting is
 
-Each sitting is a config shape, a window and a display rate. The first is the shape
+Each sitting is a config shape, a window, a display rate and a display scale. The first is the shape
 a launcher's config settles into: a dozen profiles over as many games and eight
 source ports, two of them DOS, with up to three add-ons each, in the window the app
 opens with on a 144 Hz display. Then the same at 60 Hz, maximised on a 1440p display,
-in the light theme, a collector's 64 profiles with 16 add-ons each, and a first run
-with nothing configured.
+on a display scaled by one and a half, in the light theme, a collector's 64 profiles
+with 16 add-ons each, and a first run with nothing configured.
 
 Through each the steps go in the order a sitting does:
 
@@ -120,11 +120,12 @@ Through each the steps go in the order a sitting does:
 | `library-reorder`  | A card carried two cells over and dropped, then carried back                         |
 | `library-actions`  | Duplicate, rename and delete from a card's menu                                      |
 | `open-profile`     | A click on a card                                                                    |
-| `profile-edit`     | Typing extra arguments, the skill, monsters and warp, every port in turn, the folds, other profiles |
+| `profile-edit`     | The command tab opened, extra arguments typed, the skill, monsters and warp, every port in turn, the folds, other profiles |
 | `profile-gameplay` | On four ports: a flag word typed, the rules set, the compatibility list stepped, both flag dialogs ticked and saved |
 | `profile-files`    | Add-ons added, toggled, reordered by their grip and removed                          |
+| `profile-browser`  | The file browser opened, its folders unfolded, files and a folder picked and dropped, the filter typed |
 | `dialogs`          | About, the command line, a confirmation, a prompt, a game edited, a config copied, the file picker, toasts |
-| `launch`           | A port that prints and leaves, the dock reading it, play from a card, a game on its own, a port stopped, a DOS port under DOSBox |
+| `launch`           | A port that prints and leaves, the bar showing, copying and folding its output, play from a card, a game on its own, a port stopped, a DOS port under DOSBox |
 | `engines`          | The ports shelf hovered and reordered, a port edited, the catalogue browsed          |
 | `settings`         | Typing the arguments, the switches flipped, the start view, the buttons' tips        |
 | `theme`            | The shade cycled round with a look over the shelf in each                            |
@@ -137,7 +138,7 @@ line for every port, every add-on's maps, every game's title screen, hashes, a z
 unpacked, the catalogue and the release cache, and the output filter.
 
 Each step checks that it did what it says, such as the drop having reordered the
-shelf or the dock showing the port's lines with the escapes gone, and `qzdl_pgo`
+shelf or the bar showing the port's lines with the escapes gone, and `qzdl_pgo`
 exits non-zero when one did not. The report lists frames and pixels per step, so a
 step that stopped reaching its paint path shows as a number that fell.
 
@@ -148,4 +149,4 @@ step that stopped reaching its paint path shows as a number that fell.
 installed on the machine. `World` furnishes it: twelve games copied from the test
 corpus, eight source ports that are shell scripts printing like a game (one that
 waits to be stopped, one DOS program), a fake `dosbox` and a `woof` on `PATH` for
-detection to find, and sixteen add-ons.
+detection to find, and sixteen add-ons in a few folders for the file browser.

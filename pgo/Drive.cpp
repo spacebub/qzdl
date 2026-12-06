@@ -28,8 +28,9 @@
 
 namespace pgo {
 
-Drive::Drive(const int width, const int height, const double hz)
+Drive::Drive(const int width, const int height, const double hz, const double scale)
     : _canvas(std::make_unique<tests::Canvas>(width, height)), _rig(std::make_unique<tests::Rig>(*_canvas)), _hz(hz) {
+    _canvas->setScale(scale);
 }
 
 Drive::~Drive() {

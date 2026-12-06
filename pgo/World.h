@@ -25,7 +25,7 @@
 namespace pgo {
 
 // The sandbox furnished as a player's machine: a dozen games, eight source ports
-// and a shelf of add-ons that are really there, so every reader opens real bytes
+// and a folder of add-ons that are really there, so every reader opens real bytes
 // and every launch runs a real process.
 class World {
 public:
@@ -40,6 +40,9 @@ public:
     [[nodiscard]] const std::vector<std::string> &addons() const { return _addons; }
     [[nodiscard]] const std::filesystem::path &gamesDirectory() const { return _gamesDirectory; }
 
+    // Where the add-ons live, in a few folders as a player sorts them, for the file browser.
+    [[nodiscard]] const std::filesystem::path &modsDirectory() const { return _modsDirectory; }
+
     // Rows of engines(). The chatty one prints like a game and leaves, the waiting one
     // holds until it is stopped, the DOS one runs under the fake DOSBox on PATH.
     static constexpr int CHATTY = 0;
@@ -48,6 +51,7 @@ public:
 
 private:
     std::filesystem::path _gamesDirectory;
+    std::filesystem::path _modsDirectory;
     std::vector<GameEntry> _games;
     std::vector<Engine> _engines;
     std::vector<std::string> _addons;

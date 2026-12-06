@@ -54,20 +54,22 @@ struct Sitting {
     int width;
     int height;
     double hz;
+    double scale;
     const char *theme;
 };
 
 // The first is the shape a launcher's config settles into: a dozen profiles over as
 // many games and eight ports, a few add-ons each, on a 144 Hz display in the window
 // the app opens with. Then a 60 Hz display, the window maximised on a 1440p display,
-// the light theme, a collector's config and a first run.
+// a display scaled by one and a half, the light theme, a collector's config and a first run.
 constexpr std::array SITTINGS = std::to_array<Sitting>({
-        {"typical", 12, 2, 1180, 760, 144.0, ThemeMode::DARK},
-        {"typical-60hz", 12, 2, 1180, 760, 60.0, ThemeMode::DARK},
-        {"maximised", 12, 3, 2560, 1400, 144.0, ThemeMode::DARK},
-        {"light", 12, 1, 1180, 760, 144.0, ThemeMode::LIGHT},
-        {"collector", 64, 16, 1600, 1000, 144.0, ThemeMode::DARK},
-        {"first-run", 0, 0, 1180, 760, 144.0, ThemeMode::SYSTEM},
+        {"typical", 12, 2, 1180, 760, 144.0, 1.0, ThemeMode::DARK},
+        {"typical-60hz", 12, 2, 1180, 760, 60.0, 1.0, ThemeMode::DARK},
+        {"maximised", 12, 3, 2560, 1400, 144.0, 1.0, ThemeMode::DARK},
+        {"scaled", 12, 2, 1180, 760, 144.0, 1.5, ThemeMode::DARK},
+        {"light", 12, 1, 1180, 760, 144.0, 1.0, ThemeMode::LIGHT},
+        {"collector", 64, 16, 1600, 1000, 144.0, 1.0, ThemeMode::DARK},
+        {"first-run", 0, 0, 1180, 760, 144.0, 1.0, ThemeMode::SYSTEM},
 });
 
 struct Row {
@@ -195,14 +197,15 @@ int run(const int argc, char *argv[]) {
                 }
             }
 
-            std::println("{}: {} profiles, {}x{} at {:.0f} Hz",
+            std::println("{}: {} profiles, {}x{} at {:.0f} Hz, scale {}",
                          sitting.name,
                          sitting.profiles,
                          sitting.width,
                          sitting.height,
-                         sitting.hz);
+                         sitting.hz,
+                         sitting.scale);
 
-            pgo::Drive drive(sitting.width, sitting.height, sitting.hz);
+            pgo::Drive drive(sitting.width, sitting.height, sitting.hz, sitting.scale);
 
             for (const pgo::Step &step : pgo::steps()) {
                 if (!wanted(steps, step.name) && std::string_view(step.name) != "startup") {

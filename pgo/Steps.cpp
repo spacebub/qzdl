@@ -34,6 +34,7 @@
 #include "ttk/toolkit/controls/Button.h"
 #include "ttk/toolkit/controls/Check.h"
 #include "ttk/toolkit/controls/Field.h"
+#include "ttk/toolkit/controls/GlyphButton.h"
 #include "ttk/toolkit/controls/MultistateSwitch.h"
 #include "ttk/toolkit/controls/Select.h"
 #include "ttk/toolkit/controls/Toggle.h"
@@ -67,6 +68,8 @@
 #include "gui/components/AddonList.h"
 #include "gui/components/AddonsPanel.h"
 #include "gui/components/ArgumentsField.h"
+#include "gui/components/BrowserBand.h"
+#include "gui/components/CommandPanel.h"
 #include "gui/components/EngineCard.h"
 #include "gui/components/LibraryCard.h"
 #include "gui/components/LogDock.h"
@@ -241,6 +244,21 @@ void sweep(Drive &drive, const std::vector<BLRect> &boxes, const double down, co
             drive.move(box.x - 8.0 + (at * step), box.y + down);
         }
     }
+}
+
+// Clicks the bottom bar `x` in from its left: on the strip, or on the row of run tabs the profile page puts under it.
+void clickBar(Drive &drive, const double x, const bool runs = false) {
+    const BLRect box = drive.rig().logs().box();
+    const double strip = components::LogDock::STRIP;
+
+    drive.click(box.x + x, runs ? box.y + strip + 15.0 : box.y + (strip / 2.0));
+    drive.rest();
+}
+
+bool commandShown(Drive &drive) {
+    const std::vector<components::CommandPanel *> panels = pgo::all<components::CommandPanel>(&drive.rig().logs());
+
+    return !panels.empty() && panels.front()->visible();
 }
 
 void startup(Drive &drive, const World & /*world*/) {
@@ -522,8 +540,15 @@ void profileEdit(Drive &drive, const World & /*world*/) {
     ConfigBridge &bridge = drive.rig().config();
     const int opened = cfg().profileIndex;
 
+    // The Command line tab of the bar, open while the command changes, so the preview in it follows every key.
+    sweep(drive, {drive.rig().logs().box()}, components::LogDock::STRIP / 2.0, 24.0);
+    clickBar(drive, 40.0);
+
+    drive.check(commandShown(drive), "profile: the command tab opens the command");
+
     // Typing into the prefix and the extra arguments, with the preview recomputed per keystroke.
-    if (const std::vector<components::ArgumentsField *> fields = pgo::all<components::ArgumentsField>(&page);
+    if (const std::vector<components::ArgumentsField *> fields =
+                pgo::all<components::ArgumentsField>(&drive.rig().logs());
         !fields.empty()) {
         const components::ArgumentsField *field = fields.front();
 
@@ -561,7 +586,7 @@ void profileEdit(Drive &drive, const World & /*world*/) {
     bridge.profile().setCommandOverride(true);
     drive.rest();
 
-    if (const auto *typed = pgo::captioned<ttk::Field>(&page, "The command"); typed != nullptr) {
+    if (const auto *typed = pgo::captioned<ttk::Field>(&drive.rig().logs(), "The command"); typed != nullptr) {
         drive.ui().focus(typed->input());
         drive.turn();
         drive.key(ttk::Code::End);
@@ -578,6 +603,10 @@ void profileEdit(Drive &drive, const World & /*world*/) {
 
     bridge.profile().setCommandOverride(false);
     drive.rest();
+
+    clickBar(drive, 40.0);
+
+    drive.check(!commandShown(drive), "profile: the command tab folds the command");
 
     // The General section: the options and where screenshots go.
     for (const Dialect::Feature feature : GENERAL_OPTIONS) {
@@ -977,6 +1006,137 @@ void profileFiles(Drive &drive, const World &world) {
     drive.rest();
 }
 
+// The file browser over the mods folder: the band opened by its header, the folders unfolded, files picked and dropped
+// by a click, a folder picked by its plus, the filter typed and cleared, the band folded again.
+void profileBrowser(Drive &drive, const World &world) {
+    if (!drive.rig().hasProfile() || config().profiles.empty()) {
+        return;
+    }
+
+    ConfigBridge &bridge = drive.rig().config();
+    const State::BrowserState &browser = State::get().browser;
+    const auto settle = [&drive, &browser] {
+        drive.until([&browser] { return browser.reads == 0 && !browser.searching; });
+        drive.rest();
+    };
+
+    bridge.settings().setFileBrowserFolder(world.modsDirectory().generic_string());
+    bridge.settings().setFileBrowser(true);
+    settle();
+
+    components::BrowserBand &band = *pgo::all<components::BrowserBand>(&drive.rig().profile()).front();
+    components::BrowserRows &rows = *pgo::all<components::BrowserRows>(&drive.rig().profile()).front();
+    constexpr double ROW = components::BrowserRows::ROW;
+
+    const auto header = [&drive, &band] { drive.click(band.box().x + 60.0, band.box().y + 15.0); };
+
+    const auto rowY = [&rows](const int line) { return rows.box().y + (line * ROW) + (ROW / 2.0) - rows.offset(); };
+
+    const auto clickLine = [&](const int line, const double x) {
+        drive.click(x, rowY(line));
+        settle();
+    };
+
+    // The first line in view whose row passes `wanted`, or -1.
+    const auto lineWhere = [&](const auto &wanted) {
+        const std::vector<State::BrowserRow> &listed = browser.filter.empty() ? browser.rows : browser.found;
+
+        for (int line = 0; std::cmp_less(line, browser.shown.size()); ++line) {
+            const double y = rowY(line);
+
+            if (y > rows.box().y && y + (ROW / 2.0) <= rows.box().y + rows.box().h
+                && wanted(listed[static_cast<size_t>(browser.shown[static_cast<size_t>(line)])])) {
+                return line;
+            }
+        }
+
+        return -1;
+    };
+
+    const auto folded = [](const State::BrowserRow &row) { return row.folder && row.folded; };
+    const double name = rows.box().x + 100.0;
+    const size_t count = config().activeProfile().files.size();
+
+    // The band sits under the add-on list, down the page.
+    const BLRect page = drive.rig().profile().box();
+
+    for (int notch = 0; notch < 12 && band.box().y + Band::LINE > page.y + page.h; ++notch) {
+        drive.wheel(-3.0, pgo::middle(page).x, pgo::middle(page).y);
+        drive.rest();
+    }
+
+    header();
+    settle();
+
+    drive.check(browser.open && !browser.shown.empty(), "browser: the header opens the band on the folder");
+
+    // Every folder in view unfolded by a click, each slide run to its end.
+    for (int at = 0; at < 8 && lineWhere(folded) >= 0; ++at) {
+        clickLine(lineWhere(folded), name);
+    }
+
+    drive.check(lineWhere(folded) < 0, "browser: the clicks unfold the folders");
+
+    std::vector<BLRect> lines;
+
+    for (int line = 0; line < 4 && std::cmp_less(line, browser.shown.size()); ++line) {
+        lines.emplace_back(rows.box().x, rowY(line) - (ROW / 2.0), rows.box().w, ROW);
+    }
+
+    sweep(drive, lines, ROW / 2.0, 40.0);
+
+    // A file picked and dropped again, then a folder picked by its plus and dropped.
+    const int file = lineWhere([](const State::BrowserRow &row) { return !row.folder && !row.picked; });
+    const int folder = lineWhere([](const State::BrowserRow &row) { return row.folder && !row.picked; });
+
+    drive.check(file >= 0 && folder >= 0, "browser: a file and a folder in view to pick");
+
+    for (const auto &[line, x] : {std::pair{file, name}, std::pair{folder, rows.box().x + rows.box().w - 18.0}}) {
+        if (line >= 0) {
+            clickLine(line, x);
+            drive.check(config().activeProfile().files.size() == count + 1, "browser: a click picks the row");
+            clickLine(line, x);
+        }
+    }
+
+    drive.check(config().activeProfile().files.size() == count, "browser: the picks were dropped again");
+
+    scrollThrough(drive, &rows, "browser");
+
+    // The filter, searched again on every key, and a file picked from what it found.
+    drive.ui().focus(pgo::all<ttk::Field>(&band).front()->input());
+    drive.turn();
+    drive.type("evit");
+    settle();
+
+    const int found = lineWhere([](const State::BrowserRow &row) { return !row.folder; });
+
+    drive.check(found >= 0, "browser: the filter finds the file");
+
+    if (found >= 0) {
+        clickLine(found, name);
+        drive.check(config().activeProfile().files.size() == count + 1, "browser: a click picks the file found");
+        clickLine(found, name);
+    }
+
+    for (int at = 0; at < 4; ++at) {
+        drive.key(ttk::Code::Backspace);
+    }
+
+    settle();
+    drive.ui().focus(nullptr);
+    drive.turn();
+
+    park(drive);
+    header();
+    settle();
+
+    drive.check(!browser.open, "browser: the header folds the band");
+
+    bridge.settings().setFileBrowser(false);
+    drive.rest();
+}
+
 void dialogs(Drive &drive, const World &world) {
     tests::Rig &rig = drive.rig();
     ttk::DialogLayer &layer = rig.dialogs();
@@ -1192,10 +1352,11 @@ void launch(Drive &drive, const World &world) {
         return drive.until([&] { return runs.stateOf(key) == State::RunState::Closed; }, 8.0);
     };
 
-    // A profile on the chatty port, recording the game's output into the dock.
+    // A profile on the chatty port, recording the game's output into the bar.
     const int chatty = profileOn(World::CHATTY);
 
     if (chatty >= 0) {
+        drive.tab(State::Page::Profile);
         bridge.profile().setProfileIndex(chatty);
         drive.rest();
         bridge.profile().setCaptureOutput(true);
@@ -1222,7 +1383,7 @@ void launch(Drive &drive, const World &world) {
             clean = clean && !row.line.contains('\033');
         }
 
-        drive.check(seen && clean, "launch: the dock shows the port's lines with the escapes gone");
+        drive.check(seen && clean, "launch: the bar shows the port's lines with the escapes gone");
 
         if (const ttk::Scroll *log = scrollOf(&rig.logs()); log != nullptr) {
             const BLPoint at = pgo::middle(log->box());
@@ -1233,8 +1394,28 @@ void launch(Drive &drive, const World &world) {
             drive.rest();
         }
 
-        runs.hide();
-        drive.rest();
+        // The output copied, folded by its button, then opened and folded again from its tab under the command tab.
+        if (const auto *copy = pgo::hinted<ttk::GlyphButton>(&rig.logs(), "Copy all of it"); copy != nullptr) {
+            drive.click(copy);
+        }
+
+        if (const auto *fold = pgo::hinted<ttk::GlyphButton>(&rig.logs(), "Fold it away"); fold != nullptr) {
+            drive.click(fold);
+            drive.rest();
+        }
+
+        drive.check(State::get().runs.showing.empty(), "launch: the fold button folds the output");
+
+        sweep(drive, {rig.logs().box()}, components::LogDock::STRIP + 15.0, 16.0);
+
+        for (const bool shown : {true, false}) {
+            clickBar(drive, 20.0, true);
+
+            drive.check(State::get().runs.showing.empty() != shown,
+                        "launch: a click on the run tab opens and folds it");
+        }
+
+        park(drive);
         runs.close(key);
         drive.rest();
     }
@@ -1525,6 +1706,7 @@ constexpr std::array STEPS = std::to_array<pgo::Step>({
         {"profile-edit", profileEdit},
         {"profile-gameplay", profileGameplay},
         {"profile-files", profileFiles},
+        {"profile-browser", profileBrowser},
         {"dialogs", dialogs},
         {"launch", launch},
         {"engines", engines},
@@ -1731,7 +1913,7 @@ void core(const World &world, Tally &tally) {
     std::ignore = Detect::unlisted(world.engines(), Detect::ports());
     std::ignore = Detect::dosbox();
 
-    // The game's output as the dock filters it.
+    // The game's output as the bar filters it.
     {
         const std::string input = decorated();
         std::string out;

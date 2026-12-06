@@ -40,11 +40,11 @@ struct Tally {
     std::vector<std::string> failed;
 };
 
-// The interface clocked at a display's rate, with the per-turn work App::run does
+// The interface clocked at a display's rate and painted at its scale, with the per-turn work App::run does
 // around a frame: sync when touched, point the tips, hand the toasts their messages.
 class Drive {
 public:
-    Drive(int width, int height, double hz);
+    Drive(int width, int height, double hz, double scale);
     ~Drive();
 
     Drive(const Drive &) = delete;
