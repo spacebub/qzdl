@@ -10,7 +10,7 @@
 
 - The library search no longer keeps showing the old search in its "Nothing called that" message while you
   type more
-- Library cards no longer tear by a line while the library scrolls at 150% display scale
+- Library cards, group headings and text no longer tear by a line while a page scrolls at 150% display scale
 
 ## 4.7.1 - 2026-12-06
 

@@ -223,10 +223,10 @@ BLRect LibraryCard::drawn() const {
 BLRect LibraryCard::face() const {
     // The rise is a lift, not a scale, and it lands on whole pixels of the window: a scaled or fractionally placed
     // face has everything under it resampled, which is most of what a hover would cost.
-    const double lift = Cards::onPixels((_rise.value() * LIFT) - (_press.value() * PUSH));
+    const double lift = ttk::Pixels::nearest((_rise.value() * LIFT) - (_press.value() * PUSH));
 
-    return BLRect{Cards::onPixels(_box.x + carryX + _slideX.value()),
-                  Cards::onPixels(_box.y + carryY + _slideY.value()) - lift,
+    return BLRect{ttk::Pixels::nearest(_box.x + carryX + _slideX.value()),
+                  ttk::Pixels::nearest(_box.y + carryY + _slideY.value()) - lift,
                   _box.w,
                   _box.h};
 }

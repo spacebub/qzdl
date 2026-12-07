@@ -952,10 +952,22 @@ TEST_F(LibraryPageTest, ALongShelfScrolls) {
     EXPECT_GT(scrolls.front()->offset(), 0.0);
 }
 
-// At 1.5 a scroll moves the shelf by steps such as 26/3, which a card or the New profile tile could round either way.
+// At 1.5 a scroll moves the shelf by steps such as 26/3, which a card, a glyph or a group band could round either way.
 TEST_F(LibraryPageTest, AScaledShelfScrollsLikeAWholeRepaint) {
+    Config made = paging::world(30);
+
+    made.general.groupLibrary = true;
+    made.profileGroups = {
+            {.id = 1, .name = "Megawads", .collapsed = false},
+            {.id = 2, .name = "Co-op", .collapsed = false},
+    };
+
+    for (size_t at = 0; at < made.profiles.size(); ++at) {
+        made.profiles[at].slot.group = static_cast<std::uint16_t>(at % 3);
+    }
+
     canvas().setScale(1.5);
-    load(paging::world(30));
+    load(std::move(made));
     rig().ready();
     canvas().full();
 
@@ -969,7 +981,8 @@ TEST_F(LibraryPageTest, AScaledShelfScrollsLikeAWholeRepaint) {
 
             canvas().repaint();
 
-            ASSERT_EQ(partial, canvas().pixels()) << "notch " << notch << ", frame " << frame;
+            ASSERT_TRUE(std::ranges::equal(partial, canvas().pixels(), parts::sameInk))
+                    << "notch " << notch << ", frame " << frame;
         }
     }
 }

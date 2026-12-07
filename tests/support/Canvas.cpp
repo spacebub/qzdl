@@ -165,16 +165,19 @@ std::size_t Canvas::repaint() {
 
 std::vector<std::uint32_t> Canvas::pixels() const {
     BLImageData data{};
-    std::vector<std::uint32_t> copy(static_cast<std::size_t>(_width) * static_cast<std::size_t>(_height));
 
     if (_surface.image().get_data(&data) != BL_SUCCESS) {
-        return copy;
+        return {};
     }
 
-    for (int y = 0; y < _height; ++y) {
-        std::memcpy(copy.data() + (static_cast<std::ptrdiff_t>(y) * _width),
+    // The surface, which at a display scale holds more pixels than the canvas has logical ones.
+    const int wide = data.size.w;
+    std::vector<std::uint32_t> copy(static_cast<std::size_t>(wide) * static_cast<std::size_t>(data.size.h));
+
+    for (int y = 0; y < data.size.h; ++y) {
+        std::memcpy(copy.data() + (static_cast<std::ptrdiff_t>(y) * wide),
                     static_cast<const std::uint8_t *>(data.pixel_data) + (static_cast<std::ptrdiff_t>(y) * data.stride),
-                    static_cast<std::size_t>(_width) * 4);
+                    static_cast<std::size_t>(wide) * 4);
     }
 
     return copy;

@@ -16,11 +16,8 @@
  */
 #pragma once
 
-#include <cmath>
-
 #include <blend2d/blend2d.h>
 
-#include "ttk/draw/Pixels.h"
 #include "ttk/draw/Theme.h"
 #include "ttk/toolkit/layout/ReorderGrid.h"
 
@@ -48,14 +45,6 @@ constexpr double settling = 0.19;
 
 constexpr double dragSlack = 6.0;
 constexpr double shelfTop = 10.0;
-
-// `at` on the nearest whole pixel of the window. A scroll step such as 26/3 is not exact in binary, and its noise
-// would round a half pixel up in one frame and down in the next, so the noise goes first.
-inline double onPixels(const double at) {
-    const double scale = ttk::Pixels::scale();
-
-    return std::round(std::round(at * scale * 4096.0) / 4096.0) / scale;
-}
 
 inline ttk::ReorderGrid::Metrics shelfMetrics() {
     return {

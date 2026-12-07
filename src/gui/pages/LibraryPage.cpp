@@ -984,7 +984,7 @@ void LibraryPage::paintAdder(const Painter &painter, const bool lit) const {
 
     Glyphs::draw(painter.context(),
                  Glyphs::Glyph::Plus,
-                 BLPoint{Cards::onPixels(middle.x - (side / 2.0)), Cards::onPixels(middle.y - (side / 2.0))},
+                 BLPoint{middle.x - (side / 2.0), middle.y - (side / 2.0)},
                  1.5F,
                  lit ? palette.accent : palette.muted);
 

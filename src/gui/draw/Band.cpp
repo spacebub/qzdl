@@ -64,7 +64,7 @@ void paint(const Painter &painter, const BLRect &box, const Header &header) {
                                   : palette.faint,
                     0.9);
     painter.row_on(small, BLPoint{after, base}, right - after, header.count, palette.faint);
-    const double middle = std::floor(base - (label.metrics().cap_height / 2.0));
+    const double middle = base - std::ceil(label.metrics().cap_height / 2.0);
 
     painter.fill(BLRect{rule, middle, std::max(0.0, right - rule), 1.0},
                  header.lit    ? palette.accent
