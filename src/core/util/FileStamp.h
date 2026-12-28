@@ -23,6 +23,7 @@
 // What a file or folder looked like when it was read, to tell whether it has changed since.
 struct FileStamp {
     bool there{false};
+    bool folder{false};
     std::uintmax_t size{0};
     std::int64_t seconds{0};
     std::int64_t nanoseconds{0};

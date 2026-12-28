@@ -68,6 +68,7 @@ protected:
         Config made = tests::Fixtures::grounded(3, 2);
 
         made.general.showPaths = false;
+        made.engines.front().dosbox = false;
         made.general.fileBrowser = true;
         made.general.fileBrowserOpen = open;
         made.general.fileBrowserFolder = _folder.generic_string();
@@ -123,6 +124,13 @@ protected:
 
         // Rows of the menu are 32 tall under a pad of 5.
         parts::click(ui(), menu.x + 60.0, menu.y + 5.0 + (row * 32.0) + 16.0);
+        sync();
+    }
+
+    // Moves the profile to an engine of `port`.
+    void use(const Port::Port port) {
+        Session::get().config().engines.push_back({.name = "Other", .file = "/games/other", .port = port});
+        rig().config().profile().setEngine("Other");
         sync();
     }
 
@@ -202,6 +210,55 @@ TEST_F(BrowserBandTest, AShiftRunSkipsTheFolderRowsAndASecondShiftClickMovesIt) 
     clickRow(5, false, true);
 
     EXPECT_EQ(picks(), (std::vector<std::string>{"a.wad", "b.wad", "e.wad"}));
+}
+
+TEST_F(BrowserBandTest, FilesThePortDoesNotLoadCannotBePicked) {
+    make(true, {"d.pk3"});
+    use(Port::Port::chocolate);
+
+    // The lines are sub, two, a.wad, b.wad, c.wad and d.pk3.
+    ASSERT_EQ(State::get().browser.shown.size(), 6U);
+
+    clickRow(5);
+
+    EXPECT_EQ(picks(), (std::vector<std::string>{"a.wad"}));
+
+    clickRow(3);
+    clickRow(5, false, true);
+
+    EXPECT_EQ(picks(), (std::vector<std::string>{"a.wad", "b.wad"}));
+
+    ui().key(parts::key('a', true));
+    sync();
+
+    EXPECT_EQ(picks(), (std::vector<std::string>{"a.wad", "b.wad", "c.wad"}));
+
+    const parts::Ink off = parts::mismatch(screen());
+
+    EXPECT_EQ(off.pixels, 0U) << off;
+}
+
+TEST_F(BrowserBandTest, AFolderIsNotOfferedWhereThePortLoadsNone) {
+    make();
+    use(Port::Port::chocolate);
+    clickRow(0, true);
+    screen().run(20);
+    sync();
+
+    EXPECT_EQ(picks(), (std::vector<std::string>{"a.wad"}));
+    EXPECT_EQ(State::get().browser.shown.size(), 6U) << "the click opens the folder";
+}
+
+TEST_F(BrowserBandTest, APickThePortNoLongerLoadsCanBeTakenBack) {
+    make(true, {"d.pk3"});
+    clickRow(5);
+
+    EXPECT_EQ(picks(), (std::vector<std::string>{"a.wad", "d.pk3"}));
+
+    use(Port::Port::chocolate);
+    clickRow(5);
+
+    EXPECT_EQ(picks(), (std::vector<std::string>{"a.wad"}));
 }
 
 TEST_F(BrowserBandTest, ShiftClickWithNoAnchorTogglesTheRow) {

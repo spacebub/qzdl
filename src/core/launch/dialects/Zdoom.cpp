@@ -26,10 +26,15 @@ namespace Dialect::dialects {
 
 namespace {
 
-constexpr Features ZDOOM_FAMILY = COMMON | recognised | iwad | configFile | saveFolder | deh | bex | noAutoload | nosfx
-                                  | fullscreen | windowed | exec | map | respawn | loadgame | replays | timedemo
-                                  | cheats | nomusic | displayKept | shotdir | alwaysApplyDmflags | turbo | dmflags
-                                  | dmflags2 | compatflags | compatflags2 | colorSet | saveDirSetting | mapinfoSkills;
+constexpr Features ZDOOM_FAMILY = COMMON | recognised | iwad | configFile | saveFolder | noAutoload | nosfx | fullscreen
+                                  | windowed | map | respawn | loadgame | replays | timedemo | cheats | nomusic
+                                  | displayKept | shotdir | alwaysApplyDmflags | turbo | dmflags | dmflags2
+                                  | compatflags | compatflags2 | colorSet | saveDirSetting | mapinfoSkills;
+
+// The family looks at the content of a file, so every extension of a kind loads alike. It reads .hhe and .seh as Doom
+// patches, which changes the wrong things.
+constexpr Addons::Type ZDOOM_ADDONS =
+        Addons::CONTENT | Addons::Type::dehacked | Addons::Type::demo | Addons::Type::config;
 
 constexpr std::array GZDOOM_CHANGES = std::to_array<Spelling>({
         // The GZDoom line takes pistol start as a cvar, which no demo or netgame refuses.
@@ -75,7 +80,10 @@ constexpr Era ZDOOM_2_7{.gains = programFolderOnly, .line = PortLine::zdoom26};
 constexpr Era ZDOOM_2_6 = older(ZDOOM_2_7, {.gains = homeDotFolder});
 
 // compatflags2, compatflags bits 30 and 31 and dmflags2 bit 26 are read from 2.6.0.
-constexpr Era ZDOOM_2_5 = older(ZDOOM_2_6, {.lacks = compatflags2, .line = PortLine::zdoom25});
+constexpr Era ZDOOM_2_4 = older(ZDOOM_2_6, {.lacks = compatflags2, .line = PortLine::zdoom25});
+
+// Folders and 7z archives load from 2.4.0.
+constexpr Era ZDOOM_2_3 = older(ZDOOM_2_4, {.addons = ZDOOM_ADDONS & ~(Addons::Type::folder | Addons::Type::sevenZip)});
 
 }
 
@@ -83,6 +91,7 @@ constexpr Traits GZDOOM_TRAITS = defined({
         .features = ZDOOM_FAMILY | netmode | teamPick | pistolStart | dmflags3 | keepsCompatflags | stdoutSwitch
                     | GZDOOM_SAVES,
         .changes = GZDOOM_CHANGES,
+        .addons = ZDOOM_ADDONS,
         .dialect = Dialect::gzdoom,
 });
 
@@ -90,6 +99,7 @@ constexpr Traits UZDOOM_TRAITS = defined({
         .features = ZDOOM_FAMILY | teamPick | pistolStart | netgameFolder | coopPreset | dmflags3 | keepsCompatflags
                     | GZDOOM_SAVES,
         .changes = UZDOOM_CHANGES,
+        .addons = ZDOOM_ADDONS,
         .dialect = Dialect::uzdoom,
         .line = PortLine::uzdoom,
 });
@@ -97,6 +107,7 @@ constexpr Traits UZDOOM_TRAITS = defined({
 constexpr Traits ZDOOM_TRAITS = defined({
         .features = ZDOOM_FAMILY | netmode | teamPick | keepsCompatflags | signedWords | stdoutSwitch | corpseGibs,
         .changes = ZDOOM_28_CHANGES,
+        .addons = ZDOOM_ADDONS,
         .dialect = Dialect::zdoom,
         .loads = SaveNames::path,
         .line = PortLine::zdoom28,
@@ -107,6 +118,7 @@ constexpr Traits ZANDRONUM_TRAITS = defined({
         .features = ZDOOM_FAMILY | zadmflags | lmsWeapons | lmsSpectators | zacompatflags | signedWords | stdoutSwitch
                     | corpseGibs | hostsServer | clientDemo,
         .changes = ZANDRONUM_CHANGES,
+        .addons = ZDOOM_ADDONS,
         .dialect = Dialect::zandronum,
         .loads = SaveNames::path,
         .line = PortLine::zandronum32,
@@ -118,6 +130,7 @@ constexpr Traits SKULLTAG_TRAITS = [] {
     skulltag.features &= ~(zadmflags | zacompatflags | corpseGibs | colorSet);
     skulltag.features |= dmflags3 | programFolderOnly | homeDotFolder | savesWhereRun;
     skulltag.changes = SKULLTAG_CHANGES;
+    skulltag.addons = ZDOOM_ADDONS & ~Addons::Type::folder;
     skulltag.line = PortLine::skulltag;
 
     return defined(skulltag);
@@ -127,6 +140,7 @@ constexpr Traits SKULLTAG_TRAITS = [] {
 constexpr Traits UNKNOWN_TRAITS = [] {
     Traits guessed = GZDOOM_TRAITS;
     guessed.features &= ~(recognised | stdoutSwitch);
+    setAddons(guessed, Addons::EVERY);
 
     return guessed;
 }();
@@ -193,8 +207,12 @@ constexpr Releases<VKDOOM_RANGES.size()> VKDOOM_RELEASES(GZDOOM_TRAITS, VKDOOM_R
 constexpr Era SKULLTAG_0_98A{.lacks = dmflags3 | savesWhereRun | saveDirSetting};
 
 // -noautoload, -shotdir, -stdout and compatflags2 are read from 0.98a. Before it some flag bits are missing but none
-// mean other things.
-constexpr Era SKULLTAG_0_97D = older(SKULLTAG_0_98A, {.lacks = noAutoload | shotdir | stdoutSwitch | compatflags2});
+// mean other things. 7z archives load from 0.98a too.
+constexpr Era SKULLTAG_0_97D = older(SKULLTAG_0_98A,
+                                     {
+                                             .lacks = noAutoload | shotdir | stdoutSwitch | compatflags2,
+                                             .addons = SKULLTAG_TRAITS.addons & ~Addons::Type::sevenZip,
+                                     });
 
 // Each row starts at the first release it describes. An older release runs as the oldest row.
 constexpr std::array SKULLTAG_RANGES = std::to_array<VersionRange>({
@@ -224,7 +242,8 @@ constexpr std::array ZDOOM_RANGES = std::to_array<VersionRange>({
         row("2.8.0", "2.8.0 and later", NEWEST),
         row("2.7.0", "2.7.0 to 2.7.1", ZDOOM_2_7),
         row("2.6.0", "2.6.0 to 2.6.1", ZDOOM_2_6),
-        row("2.5.0", "2.5.0 and earlier", ZDOOM_2_5),
+        row("2.4.0", "2.4.0 to 2.5.0", ZDOOM_2_4),
+        row("2.3.1", "2.3.1 and earlier", ZDOOM_2_3),
 });
 
 constexpr Releases<ZDOOM_RANGES.size()> ZDOOM_RELEASES(ZDOOM_TRAITS, ZDOOM_RANGES);

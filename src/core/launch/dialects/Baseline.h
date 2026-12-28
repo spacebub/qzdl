@@ -41,7 +41,6 @@ inline constexpr std::array BASELINE = [] {
             {saveFolder,         {"-savedir"}},
             {pwads,              {"-file"}},
             {deh,                {"-deh"}},
-            {bex,                {"-deh"}},
             {exec,               {"+exec"}},
             {map,                {"+map"}},
             {respawn,            {"-respawn"}},

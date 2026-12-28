@@ -28,6 +28,7 @@
 #include "ttk/util/Desktop.h"
 #include "ttk/util/Format.h"
 
+#include "core/launch/Addons.h"
 #include "gui/components/AddonList.h"
 #include "gui/components/GroupMenu.h"
 #include "gui/components/Parts.h"
@@ -291,6 +292,7 @@ void AddonList::paintFile(const Painter &painter, const BLRect &line, const int 
     const int file = cfg.addonLines[static_cast<size_t>(index)].file;
     const State::FileRow &row = cfg.files[static_cast<size_t>(file)];
     const bool over = index == _over;
+    const bool unsupported = !Addons::takes(cfg.addons, row.type);
 
     if (grouped()) {
         painter.label(painter.font(400, Theme::fontTiny),
@@ -324,17 +326,24 @@ void AddonList::paintFile(const Painter &painter, const BLRect &line, const int 
     }
 
     const BLFont &face = painter.font(400, Theme::fontBody);
-    const double taken = std::min(painter.width(face, row.name), right - left - 60.0);
+    const BLFont &tiny = painter.font(600, Theme::fontTiny);
+    const std::string_view hint = row.missing   ? "missing"
+                                  : unsupported ? Filters::UNSUPPORTED
+                                  : row.leftOut ? "left out"
+                                                : "";
+    const double hintWide = hint.empty() ? 0.0 : 7.0 + painter.width(tiny, hint);
+    const double nameRoom = right - left - hintWide;
+    const double taken = std::min(painter.width(face, row.name), nameRoom);
 
     // clang-format off
     painter.label(face,
                   BLRect{left, cfg.showPaths ? line.y + 6.0 : line.y,
-                         right - left, cfg.showPaths ? 20.0 : line.h},
+                         nameRoom, cfg.showPaths ? 20.0 : line.h},
                   Align::Start, row.name,
-                  row.missing   ? palette.danger
-                  : row.leftOut ? palette.warning
-                  : row.loaded  ? palette.text
-                                : palette.faint);
+                  row.missing                  ? palette.danger
+                  : row.leftOut                ? palette.warning
+                  : row.loaded && !unsupported ? palette.text
+                                               : palette.faint);
     // clang-format on
 
     if (!row.loaded) {
@@ -344,13 +353,17 @@ void AddonList::paintFile(const Painter &painter, const BLRect &line, const int 
         painter.fill(BLRect{left, middle, taken, 1.0}, palette.faint);
     }
 
-    if (row.missing || row.leftOut) {
-        painter.label(
-                painter.font(600, Theme::fontTiny),
-                BLRect{left + taken + 7.0, cfg.showPaths ? line.y + 6.0 : line.y, 60.0, cfg.showPaths ? 20.0 : line.h},
-                Align::Start,
-                row.missing ? "missing" : "left out",
-                row.missing ? palette.danger : palette.warning);
+    if (!hint.empty()) {
+        painter.label(tiny,
+                      BLRect{left + taken + 7.0,
+                             cfg.showPaths ? line.y + 6.0 : line.y,
+                             hintWide - 7.0,
+                             cfg.showPaths ? 20.0 : line.h},
+                      Align::Start,
+                      hint,
+                      row.missing   ? palette.danger
+                      : unsupported ? palette.faint
+                                    : palette.warning);
     }
 
     if (cfg.showPaths) {
@@ -445,10 +458,14 @@ void AddonList::drag_files_ended() {
 }
 
 bool AddonList::drop_files(const std::vector<std::string> &paths, const Pointer &at) {
-    const Filters::Dropped dropped = Filters::split(paths, Filters::addon(), true);
+    const Filters::Dropped dropped = Filters::split(paths, State::get().cfg.addons);
 
     if (!dropped.left.empty()) {
         _reach->notify.warning(Filters::leftOut(dropped.left, "an add-on", "add-ons"));
+    }
+
+    if (!dropped.unsupported.empty()) {
+        _reach->notify.warning(Filters::unsupported(dropped.unsupported, State::get().cfg.engine));
     }
 
     if (!dropped.taken.empty() && grouped()) {

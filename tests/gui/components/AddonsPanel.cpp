@@ -17,6 +17,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <filesystem>
+#include <fstream>
 #include <memory>
 #include <string>
 #include <vector>
@@ -35,6 +37,7 @@
 #include "gui/state/State.h"
 #include "support/Corpus.h"
 #include "support/Rig.h"
+#include "support/Sandbox.h"
 
 namespace {
 
@@ -44,6 +47,7 @@ Config grounded(const int files) {
     Config made = tests::Fixtures::grounded(3, files);
 
     made.general.showPaths = false;
+    made.engines.front().dosbox = false;
 
     return made;
 }
@@ -110,6 +114,13 @@ protected:
     }
 
     static std::vector<FileEntry> &files() { return Session::get().config().activeProfile().files; }
+
+    // Moves the profile to an engine of `port`.
+    void use(const Port::Port port) {
+        Session::get().config().engines.push_back({.name = "Other", .file = "/games/other", .port = port});
+        rig().config().profile().setEngine("Other");
+        sync();
+    }
 
     components::AddonsPanel *_panel = nullptr;
 };
@@ -203,6 +214,60 @@ TEST_F(AddonsPanelTest, AddOpensAPickerForManyFiles) {
     EXPECT_TRUE(rig().files().state().open);
     EXPECT_EQ(rig().files().state().title, "Add files");
     EXPECT_TRUE(rig().files().state().multiple);
+}
+
+TEST_F(AddonsPanelTest, ThePickerOffersFoldersOnlyWhereThePortLoadsThem) {
+    make();
+    parts::click(screen().ui(), add());
+
+    EXPECT_TRUE(rig().files().state().folders);
+
+    rig().files().dismiss();
+    use(Port::Port::chocolate);
+    parts::click(screen().ui(), add());
+
+    EXPECT_FALSE(rig().files().state().folders);
+}
+
+TEST_F(AddonsPanelTest, ThePickerGraysWhatThePortDoesNotLoad) {
+    const std::filesystem::path folder = tests::Sandbox::scratch("picker-types");
+
+    for (const char *name : {"a.wad", "b.pk3"}) {
+        std::ofstream(folder / name) << "x";
+    }
+
+    make();
+    use(Port::Port::chocolate);
+    parts::click(screen().ui(), add());
+    rig().files().go(folder.string());
+
+    const std::vector<ttk::FilePicker::Row> &rows = rig().files().state().entries;
+
+    ASSERT_EQ(rows.size(), 2U);
+    EXPECT_EQ(rows[0].refused, "");
+    EXPECT_EQ(rows[1].refused, "unsupported");
+}
+
+TEST_F(AddonsPanelTest, AFileThePortDoesNotLoadStaysAndIsNotCounted) {
+    Config made = grounded(3);
+
+    std::vector<FileEntry> &entries = made.profiles.front().files;
+
+    entries[0] = {.file = tests::Corpus::pwad(0).string(), .enabled = true, .gone = false, .group = 0};
+    entries[1] = {.file = tests::Corpus::pk3().string(), .enabled = true, .gone = false, .group = 0};
+    entries.resize(2);
+    make(std::move(made));
+
+    EXPECT_DOUBLE_EQ(loaded().natural_width(screen().type()), widthOf("2 loaded"));
+
+    use(Port::Port::chocolate);
+
+    EXPECT_EQ(files().size(), 2U);
+    EXPECT_DOUBLE_EQ(loaded().natural_width(screen().type()), widthOf("1 of 2 loaded"));
+
+    const parts::Ink off = parts::mismatch(screen());
+
+    EXPECT_EQ(off.pixels, 0U) << off;
 }
 
 TEST_F(AddonsPanelTest, FilesPickedGoOnTheEndOfTheList) {

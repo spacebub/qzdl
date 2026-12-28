@@ -135,17 +135,19 @@ constexpr int HERETIC_LAST_SLOT = 9;
 
 constexpr Traits heretic(Traits traits, const Features unread, const std::span<const Spelling> changes = {}) {
     traits.saveExt = ".hsg";
+    traits.addons = Addons::WADS | Addons::Type::hhe | Addons::Type::demo;
     traits.patchHeader = PatchHeader::hhe;
     traits.lastSlot = HERETIC_LAST_SLOT;
 
     return otherGame(traits, unread, changes);
 }
 
-constexpr Features HEXEN_UNREAD = HERETIC_UNREAD | deh | bex | strictPatchHeader | pistolStart | levelstat | coopSpawns;
+constexpr Features HEXEN_UNREAD = HERETIC_UNREAD | strictPatchHeader | pistolStart | levelstat | coopSpawns;
 constexpr Features STRIFE_UNREAD = pistolStart | levelstat | coopSpawns;
 
 constexpr Traits hexen(Traits traits, const Features unread, const std::span<const Spelling> changes = {}) {
     traits.saveExt = ".hxs";
+    traits.addons = Addons::WADS | Addons::Type::demo;
     traits.saveLayout = SaveLayout::hub;
     traits.warpNumber = WarpNumber::warpTrans;
 
@@ -194,6 +196,7 @@ constexpr int STRIFE_LAST_SLOT = 5;
 constexpr Traits strife(Traits traits, const std::span<const Spelling> changes) {
     traits.features |= alwaysDeathmatch;
     traits.saveExt = ".ssg";
+    traits.addons = Addons::WADS | Addons::Type::seh | Addons::Type::demo;
     traits.lastSlot = STRIFE_LAST_SLOT;
     traits.patchHeader = PatchHeader::sehacked;
     traits.saveLayout = SaveLayout::folder;
@@ -320,13 +323,14 @@ constexpr Era CRISPY_1_0 = older(CRISPY_1_1, {.special = readsUpTo<Complevels::g
 }
 
 constexpr Traits CHOCOLATE_TRAITS = defined({
-        .features = COMMON | recognised | iwad | extraConfig | configFile | saveFolder | deh | bex | strictPatchHeader
-                    | noAutoload | nosfx | fullscreen | windowed | respawn | loadgame | replays | timedemo | longtics
-                    | soloNet | recordsBareName | nomusic | displayKept | noCheats | turbo | freedoomFolders
+        .features = COMMON | recognised | iwad | extraConfig | configFile | saveFolder | strictPatchHeader | noAutoload
+                    | nosfx | fullscreen | windowed | respawn | loadgame | replays | timedemo | longtics | soloNet
+                    | recordsBareName | nomusic | displayKept | noCheats | turbo | freedoomFolders
                     | NETGAME_CHOCOLATE_OWN,
         .saveExt = ".dsg",
         .configName = "chocolate",
         .changes = CHOCOLATE_CHANGES,
+        .addons = Addons::WADS | Addons::Type::dehacked | Addons::Type::demo,
         .dialect = Dialect::chocolate,
         .loads = SaveNames::slot,
         .netgame = Netgames::chocolate,

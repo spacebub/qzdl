@@ -48,6 +48,7 @@ Config grounded(const int files) {
     Config made = tests::Fixtures::grounded(3, files);
 
     made.general.showPaths = false;
+    made.engines.front().dosbox = false;
 
     return made;
 }
@@ -273,6 +274,23 @@ TEST_F(AddonListTest, OnlyAddOnsAndFoldersAreTakenFromADrop) {
     EXPECT_EQ(files()[1].file, ttk::Format::from_path(folder));
     ASSERT_FALSE(rig().notify().messages().empty());
     EXPECT_EQ(rig().notify().messages().back().body, "notes.txt and b.zdl are not add-ons, so they were left out.");
+}
+
+TEST_F(AddonListTest, ADropLeavesOutWhatThePortDoesNotLoadAndSaysSo) {
+    Config made = grounded(2);
+
+    made.engines.front().port = Port::Port::chocolate;
+    make(std::move(made));
+
+    const std::string folder = tests::Sandbox::scratch("drop-unsupported").string();
+
+    EXPECT_TRUE(ui().drop_files({"/drops/a.wad", "/drops/b.pk3", folder}, nameX(), SPOT.y + 4.0));
+
+    ASSERT_EQ(files().size(), 3U);
+    EXPECT_EQ(files()[0].file, "/drops/a.wad");
+    ASSERT_FALSE(rig().notify().messages().empty());
+    EXPECT_EQ(rig().notify().messages().back().body,
+              State::get().cfg.engine + " does not load b.pk3 and drop-unsupported, so they were left out.");
 }
 
 TEST_F(AddonListTest, AnEmptyListTakesDroppedFiles) {

@@ -42,7 +42,7 @@ public:
     void sync();
 
     // The file rows shown.
-    [[nodiscard]] size_t files() const { return _files.size(); }
+    [[nodiscard]] size_t files() const { return _shownFiles; }
 
     void arrange(ttk::Typeface &type) override;
 
@@ -97,8 +97,9 @@ private:
 
     Reach *_reach;
 
-    // The file rows shown, by row index. The selection numbers them in this order.
+    // The file rows shown that can be picked, by row index. The selection numbers them in this order.
     std::vector<int> _files;
+    size_t _shownFiles = 0;
     ttk::Selection _selection;
 
     // The path of the anchor, so it outlives a new listing.

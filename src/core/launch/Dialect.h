@@ -28,6 +28,7 @@
 #include <vector>
 
 #include "core/config/Config.h"
+#include "core/launch/Addons.h"
 #include "core/launch/Feature.h"
 #include "core/launch/Port.h"
 #include "core/launch/PortLine.h"
@@ -200,6 +201,9 @@ struct Traits {
     // What it spells other than the baseline.
     std::span<const Spelling> changes{};
 
+    // The add-ons the port loads. The switches for them follow from it.
+    Addons::Type addons{Addons::Type::none};
+
     // The highest slot -loadgame takes.
     int lastSlot{9999};
 
@@ -228,6 +232,11 @@ struct Traits {
         return features.has(Feature::loadgame) && loads == form;
     }
 };
+
+// Whether the launch hands the port the add-on: it is ticked, there, and of a type the port takes.
+[[nodiscard]] inline bool loads(const Traits &traits, const FileEntry &entry) {
+    return entry.enabled && !entry.gone && Addons::takes(traits.addons, Addons::typeOf(entry.file, entry.folder));
+}
 
 // The first lines a patch may start with, as the port compares them, and the same as one phrase such as Patch File
 // for DeHackEd v2.3 or v3.0.
@@ -309,6 +318,9 @@ struct VersionRange {
 
     // Replaces the flag table line when not none.
     PortLine line;
+
+    // Replaces the add-ons the port loads when not none.
+    Addons::Type addons{Addons::Type::none};
 
     // Only for what the masks cannot say. Null for none.
     void (*special)(Traits &traits);

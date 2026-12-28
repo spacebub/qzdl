@@ -20,7 +20,6 @@
 #include <initializer_list>
 #include <system_error>
 
-#include "ttk/system/Text.h"
 #include "ttk/util/Format.h"
 
 #include "gui/services/Filters.h"
@@ -31,54 +30,52 @@ std::vector<std::string> listOf(const std::initializer_list<const char *> names)
     return {names.begin(), names.end()};
 }
 
+std::vector<std::string> patternsOf(const Addons::Type types) {
+    std::vector<std::string> made;
+
+    for (const Addons::Row &row : Addons::ROWS) {
+        for (const std::string_view extension : row.extensions) {
+            if (Addons::has(types, row.type) && !extension.empty()) {
+                made.push_back("*." + std::string(extension));
+            }
+        }
+    }
+
+    return made;
+}
+
+// Puts each path in the list of a drop that `judge` picks for its name.
+template <typename Judge>
+Filters::Dropped sorted(const Filters::Names &paths, const Judge &judge) {
+    Filters::Dropped out;
+
+    for (const std::string &path : paths) {
+        // A folder may come with a slash at the end, which would leave it no name.
+        const std::filesystem::path file = std::filesystem::path(path).lexically_normal();
+        const std::string name = (file.has_filename() ? file : file.parent_path()).filename().string();
+        std::error_code code;
+        const auto list = judge(name, std::filesystem::is_directory(file, code));
+
+        (out.*list).push_back(list == &Filters::Dropped::taken ? ttk::Format::from_path(file) : name);
+    }
+
+    return out;
+}
+
 }
 
 namespace Filters {
 
 const std::vector<std::string> &game() {
-    static const std::vector<std::string> held = listOf({
-            "*.wad",
-            "*.iwad",
-            "*.pk3",
-            "*.pk7",
-            "*.pkz",
-            "*.pke",
-            "*.ipk3",
-            "*.ipk7",
-            "*.zip",
-            "*.7z",
-    });
+    static const std::vector<std::string> held = patternsOf(Addons::WADS | Addons::ZIPS | Addons::Type::sevenZip);
 
     return held;
 }
 
 const std::vector<std::string> &addon() {
-    static const std::vector<std::string> held = [] {
-        std::vector<std::string> made = game();
-
-        for (const char *more : {"*.pwad", "*.deh", "*.bex", "*.hhe", "*.seh", "*.lmp", "*.cfg"}) {
-            made.emplace_back(more);
-        }
-
-        return made;
-    }();
+    static const std::vector<std::string> held = patternsOf(Addons::EVERY);
 
     return held;
-}
-
-bool isAddon(const std::string_view name) {
-    static const std::vector<std::string> endings = [] {
-        std::vector<std::string> made;
-
-        for (const std::string &pattern : addon()) {
-            made.push_back(pattern.substr(1));
-        }
-
-        return made;
-    }();
-
-    return std::ranges::any_of(endings,
-                               [name](const std::string &ending) { return ttk::Text::iends_with(name, ending); });
 }
 
 const std::vector<std::string> &port() {
@@ -115,23 +112,19 @@ const std::vector<std::string> &replay(const bool clientDemos) {
 }
 
 Dropped split(const Names &paths, const Names &patterns, const bool folders) {
-    Dropped out;
+    return sorted(paths, [&](const std::string &name, const bool folder) {
+        return (folder ? folders : ttk::FilePicker::passes(patterns, name)) ? &Dropped::taken : &Dropped::left;
+    });
+}
 
-    for (const std::string &path : paths) {
-        // A folder may come with a slash at the end, which would leave it no name.
-        const std::filesystem::path file = std::filesystem::path(path).lexically_normal();
-        const std::string name = (file.has_filename() ? file : file.parent_path()).filename().string();
-        std::error_code code;
-        const bool folder = std::filesystem::is_directory(file, code);
+Dropped split(const Names &paths, const Addons::Type loads) {
+    return sorted(paths, [loads](const std::string &name, const bool folder) {
+        const Addons::Type type = Addons::typeOf(name, folder);
 
-        if (folder ? folders : ttk::FilePicker::passes(patterns, name)) {
-            out.taken.push_back(ttk::Format::from_path(file));
-        } else {
-            out.left.push_back(name);
-        }
-    }
-
-    return out;
+        return type == Addons::Type::none ? &Dropped::left
+               : Addons::has(loads, type) ? &Dropped::taken
+                                          : &Dropped::unsupported;
+    });
 }
 
 std::string listed(const Names &names) {
@@ -161,4 +154,10 @@ std::string leftOut(const Names &names, const std::string &one, const std::strin
     return names.size() == 1 ? list + " is not " + one + ", so it was left out."
                              : list + " are not " + many + ", so they were left out.";
 }
+
+std::string unsupported(const Names &names, const std::string &engine) {
+    return (engine.empty() ? "The source port" : engine) + " does not load " + listed(names)
+           + (names.size() == 1 ? ", so it was" : ", so they were") + " left out.";
+}
+
 }

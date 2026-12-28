@@ -33,7 +33,6 @@ constexpr std::array BOOM_CHANGES = std::to_array<Spelling>({
 
 constexpr std::array LEGACY_CHANGES = std::to_array<Spelling>({
         {deh, {"-dehacked"}},
-        {bex, {"-dehacked"}},
         // Its -nosound leaves the music on.
         {nosfx, {"-nosound"}},
 });
@@ -41,11 +40,12 @@ constexpr std::array LEGACY_CHANGES = std::to_array<Spelling>({
 }
 
 constexpr Traits BOOM_TRAITS = defined({
-        .features = COMMON | recognised | iwad | saveFolder | deh | bex | noAutoload | nosfx | respawn | loadgame
-                    | replays | timedemo | fastdemo | recordsBareName | nomusic | displayKept,
+        .features = COMMON | recognised | iwad | saveFolder | noAutoload | nosfx | respawn | loadgame | replays
+                    | timedemo | fastdemo | recordsBareName | nomusic | displayKept,
         .saveExt = ".dsg",
         .configName = "mbf",
         .changes = BOOM_CHANGES,
+        .addons = BOOM_ADDONS,
         .lastSlot = 7,
         .dialect = Dialect::boom,
         .loads = SaveNames::slot,
@@ -62,10 +62,11 @@ constexpr Traits MBF_TRAITS = [] {
 }();
 
 constexpr Traits LEGACY_TRAITS = defined({
-        .features = COMMON | recognised | deh | bex | nosfx | respawn | loadgame | replays | timedemo | recordsBareName
-                    | nomusic | displayKept,
+        .features = COMMON | recognised | nosfx | respawn | loadgame | replays | timedemo | recordsBareName | nomusic
+                    | displayKept,
         .saveExt = ".dsg",
         .changes = LEGACY_CHANGES,
+        .addons = BOOM_ADDONS,
         .lastSlot = 5,
         .dialect = Dialect::legacy,
         .loads = SaveNames::slot,
@@ -77,6 +78,7 @@ constexpr Traits DOOM_TRAITS = defined({
         .features = COMMON | recognised | nosfx | respawn | loadgame | replays | timedemo | recordsBareName | nomusic
                     | displayKept,
         .saveExt = ".dsg",
+        .addons = Addons::Type::wad | Addons::Type::demo,
         .lastSlot = 5,
         .dialect = Dialect::doom,
         .loads = SaveNames::slot,

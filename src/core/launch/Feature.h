@@ -66,7 +66,6 @@ enum class Feature : std::uint8_t {
 
     pwads,
     deh,
-    bex,
 
     // Reads only the first patch after -deh, so the launch passes no other.
     onePatch,

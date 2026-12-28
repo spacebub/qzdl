@@ -60,7 +60,6 @@ constexpr bool WINDOWS = false;
 
 struct Patch {
     std::string file;
-    Feature kind{Feature::deh};
 
     // As the profile files name it.
     std::string listed;
@@ -70,29 +69,32 @@ struct ClassifiedFiles {
     std::vector<std::string> pwads;
     std::vector<Patch> patches;
     std::vector<std::string> autoexecs;
-    std::vector<std::string> lumps;
+    std::vector<std::string> demos;
 };
 
-ClassifiedFiles classifyFiles(const std::vector<FileEntry> &files, const std::filesystem::path &directory) {
+// The ticked add-ons the port loads, by the switch they go behind.
+ClassifiedFiles classifyFiles(const std::vector<FileEntry> &files,
+                              const Dialect::Traits &traits,
+                              const std::filesystem::path &directory) {
     ClassifiedFiles out;
 
     for (const FileEntry &entry : files) {
         // Most ports stop at startup on a file they cannot open.
-        if (!entry.enabled || entry.gone) {
+        if (!Dialect::loads(traits, entry)) {
             continue;
         }
 
-        if (Text::iends_with(entry.file, ".bex")) {
-            out.patches.push_back({.file = beside(entry.file, directory), .kind = Feature::bex, .listed = entry.file});
-        } else if (Text::iends_with(entry.file, ".deh") || Text::iends_with(entry.file, ".hhe")
-                   || Text::iends_with(entry.file, ".seh")) {
-            out.patches.push_back({.file = beside(entry.file, directory), .kind = Feature::deh, .listed = entry.file});
-        } else if (Text::iends_with(entry.file, ConfigFile::CFG_EXT)) {
-            out.autoexecs.push_back(beside(entry.file, directory));
-        } else if (Text::iends_with(entry.file, ".lmp")) {
-            out.lumps.push_back(beside(entry.file, directory));
+        const Addons::Type type = Addons::typeOf(entry.file, entry.folder);
+        std::string file = beside(entry.file, directory);
+
+        if (Addons::has(Addons::PATCHES, type)) {
+            out.patches.push_back({.file = std::move(file), .listed = entry.file});
+        } else if (type == Addons::Type::config) {
+            out.autoexecs.push_back(std::move(file));
+        } else if (type == Addons::Type::demo) {
+            out.demos.push_back(std::move(file));
         } else {
-            out.pwads.push_back(beside(entry.file, directory));
+            out.pwads.push_back(std::move(file));
         }
     }
 
@@ -330,8 +332,7 @@ void addPatches(std::vector<std::string> &args,
         return;
     }
 
-    // Every port spells deh and bex alike, so one switch takes every patch in list order.
-    Dialect::add(args, traits, files.patches.front().kind);
+    Dialect::add(args, traits, Feature::deh);
 
     for (const Patch &patch : files.patches) {
         reads(reached, patch.file);
@@ -347,17 +348,12 @@ std::vector<std::string> addFiles(std::vector<std::string> &args,
                                   const std::filesystem::path &demo) {
     // A port only plays the first demo it is handed, so the profile's own wins.
     if (!demo.empty()) {
-        files.lumps.clear();
+        files.demos.clear();
     }
 
     std::vector<std::string> refused;
 
-    // A patch of a kind the port does not read goes without a word.
     std::erase_if(files.patches, [&traits, &refused](const Patch &patch) {
-        if (!traits.has(patch.kind)) {
-            return true;
-        }
-
         if (Patches::refused(traits, patch.file)) {
             refused.push_back(patch.listed);
 
@@ -385,7 +381,7 @@ std::vector<std::string> addFiles(std::vector<std::string> &args,
         }
     }
 
-    for (const std::string &file : files.lumps) {
+    for (const std::string &file : files.demos) {
         if (Dialect::add(args, traits, Feature::playdemo, file)) {
             reads(reached, file);
         }
@@ -636,7 +632,7 @@ Launch launchOf(const Config &config, const std::filesystem::path &portDirectory
     Launch out{
             .traits = launched,
             .iwad = beside(config.activeIwadFile(), portDirectory),
-            .files = classifyFiles(profile.files, portDirectory),
+            .files = classifyFiles(profile.files, launched, portDirectory),
             .replay = replayOf(config, launched),
             .demo = {},
             .use = DemoUse::none,
@@ -655,7 +651,7 @@ Launch launchOf(const Config &config, const std::filesystem::path &portDirectory
         out.demo = out.replay.file;
     }
 
-    out.use = demoUse(profile, out.demo, !out.files.lumps.empty());
+    out.use = demoUse(profile, out.demo, !out.files.demos.empty());
 
     // The traits lose every switch the port would stop on, so no part of the line sends one.
     out.traits = withoutRefused(launched, occasion(profile, launched, out.use));
@@ -983,8 +979,9 @@ TakenDemo takenDemo(const Profile &profile, const Dialect::Traits &traits) {
 std::vector<std::string> maps(const Config &config) {
     std::vector<std::string> names;
     const Profile &profile = config.activeProfile();
+    const Dialect::Traits traits = Dialect::of(config);
 
-    if (warpsByWarpTrans(Dialect::of(config))) {
+    if (warpsByWarpTrans(traits)) {
         const HexenMapInfo::Warps warps =
                 HexenMapInfo::warps(hexenLoads(launchOf(config, Launcher::portPath(config).directory)));
 
@@ -1002,11 +999,9 @@ std::vector<std::string> maps(const Config &config) {
     }
 
     for (const FileEntry &entry : profile.files) {
-        if (!entry.enabled) {
-            continue;
+        if (Dialect::loads(traits, entry)) {
+            append(names, MapFile::maps(entry.file).names);
         }
-
-        append(names, MapFile::maps(entry.file).names);
     }
 
     std::ranges::sort(names, Text::natural_less);
@@ -1016,11 +1011,12 @@ std::vector<std::string> maps(const Config &config) {
 }
 
 std::vector<std::string> skills(const Config &config) {
+    const Dialect::Traits traits = Dialect::of(config);
     const std::string iwad = config.activeIwadFile();
     const MapFile::Maps *game = iwad.empty() ? nullptr : &MapFile::maps(iwad);
     std::vector<Skills::Edit> list = Skills::ofGame(game == nullptr ? Skills::Game::unknown : game->game);
 
-    if (!Dialect::of(config).has(Feature::mapinfoSkills)) {
+    if (!traits.has(Feature::mapinfoSkills)) {
         return Skills::shown(list);
     }
 
@@ -1030,7 +1026,7 @@ std::vector<std::string> skills(const Config &config) {
     }
 
     for (const FileEntry &entry : config.activeProfile().files) {
-        if (entry.enabled) {
+        if (Dialect::loads(traits, entry)) {
             Skills::apply(list, MapFile::maps(entry.file).skills);
         }
     }
@@ -1049,10 +1045,9 @@ std::string mapsKey(const Config &config) {
     key += traits.has(Feature::mapinfoSkills) ? '1' : '0';
 
     for (const FileEntry &entry : profile.files) {
-        if (entry.enabled) {
+        if (Dialect::loads(traits, entry)) {
             key += '\0';
             key += entry.file;
-            key += entry.gone ? '1' : '0';
         }
     }
 

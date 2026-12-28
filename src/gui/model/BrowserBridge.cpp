@@ -49,6 +49,10 @@ void release(std::vector<Item> &held) {
     std::vector<Item>().swap(held);
 }
 
+bool isAddon(const std::string_view name) {
+    return Addons::typeOf(name) != Addons::Type::none;
+}
+
 void changed() {
     ++State::get().browser.rev;
     State::get().touch();
@@ -137,7 +141,7 @@ void BrowserBridge::read(const std::string &folder) {
 
     _worker.run([this, clock = _clock, stop = _reading.get_token(), folder] {
         std::vector<FileBrowser::Entry> listed =
-                stop.stop_requested() ? std::vector<FileBrowser::Entry>() : FileBrowser::list(folder, Filters::isAddon);
+                stop.stop_requested() ? std::vector<FileBrowser::Entry>() : FileBrowser::list(folder, isAddon);
 
         clock->post([this, stop, folder, found = std::move(listed)] mutable {
             if (!stop.stop_requested()) {
@@ -238,8 +242,8 @@ void BrowserBridge::search() {
         }
 
         bool matched = false;
-        const bool cut = FileBrowser::search(
-                folder, needle, Filters::isAddon, first, stop, [&](std::vector<FileBrowser::Entry> batch) {
+        const bool cut =
+                FileBrowser::search(folder, needle, isAddon, first, stop, [&](std::vector<FileBrowser::Entry> batch) {
                     matched = true;
                     clock->post([stop, found = std::move(batch)] mutable {
                         if (!stop.stop_requested()) {

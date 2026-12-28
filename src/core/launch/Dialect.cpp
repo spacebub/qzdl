@@ -82,10 +82,10 @@ const Lead &leadOf(const Dialect dialect) {
 
 // What a port speaks inside DOSBox has none of these. A DOS port keeps its config beside itself, and MBF deletes a
 // -config on another drive when it quits.
-constexpr Features DOS_LACKS = Options::RULES | Feature::saveFolder | Feature::extraConfig | Feature::exec
-                               | Feature::map | Feature::longtics | Feature::soloNet | Feature::levelstat
-                               | Feature::shotdir | Feature::continues | Feature::recordsWithComplevel
-                               | Feature::recordsWithSkill | Feature::continuesWithSkill | Feature::configFile;
+constexpr Features DOS_LACKS = Options::RULES | Feature::saveFolder | Feature::extraConfig | Feature::map
+                               | Feature::longtics | Feature::soloNet | Feature::levelstat | Feature::shotdir
+                               | Feature::continues | Feature::recordsWithComplevel | Feature::recordsWithSkill
+                               | Feature::continuesWithSkill | Feature::configFile;
 
 const Numbering *takingLevels(const Complevels which) {
     switch (which) {
@@ -454,6 +454,7 @@ Traits spoken(const Engine &engine) {
     traits.complevel = Complevels::none;
     traits.line = PortLine::none;
     traits.features &= ~DOS_LACKS;
+    traits.addons = traits.addons & ~Addons::Type::config;
 
     return defined(traits);
 }

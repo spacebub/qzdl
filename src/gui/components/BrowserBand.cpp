@@ -31,6 +31,7 @@
 #include "ttk/util/Desktop.h"
 #include "ttk/util/Format.h"
 
+#include "core/launch/Addons.h"
 #include "gui/components/BrowserBand.h"
 #include "gui/components/GroupMenu.h"
 #include "gui/components/Parts.h"
@@ -75,6 +76,15 @@ const State::BrowserRow &rowOf(const int index) {
     return listed()[static_cast<size_t>(index)];
 }
 
+bool supported(const State::BrowserRow &row) {
+    return Addons::takes(State::get().cfg.addons, Addons::typeOf(row.name(), row.folder));
+}
+
+// A pick the port does not load can still be taken back.
+bool pickable(const State::BrowserRow &row) {
+    return row.picked || supported(row);
+}
+
 }
 
 namespace components {
@@ -109,9 +119,14 @@ void BrowserRows::sync() {
 
     _folds.settled();
     _files.clear();
+    _shownFiles = 0;
 
     for (const int index : state.shown) {
-        if (!rowOf(index).folder) {
+        const State::BrowserRow &row = rowOf(index);
+
+        _shownFiles += row.folder ? 0 : 1;
+
+        if (!row.folder && pickable(row)) {
             _files.push_back(index);
         }
     }
@@ -211,7 +226,15 @@ void BrowserRows::fitReach() {
 }
 
 Cursor BrowserRows::cursor_at(const double x, const double y) const {
-    return x < rowEnd() && lineUnder(y) >= 0 ? Cursor::Pointer : Cursor::Default;
+    const int line = x < rowEnd() ? lineUnder(y) : -1;
+
+    if (line < 0) {
+        return Cursor::Default;
+    }
+
+    const State::BrowserRow &row = rowOf(State::get().browser.shown[static_cast<size_t>(line)]);
+
+    return row.folder || pickable(row) || buttonAt(x) >= 0 ? Cursor::Pointer : Cursor::Default;
 }
 
 void BrowserRows::paint(const Painter &painter) {
@@ -283,11 +306,16 @@ void BrowserRows::paintRow(const Painter &painter, const BLRect &box, const int 
     const State::BrowserRow &row = rowOf(index);
     const bool over = line == _over;
     const bool picked = row.picked;
+    const bool grayed = !row.folder && !supported(row);
+    const bool offered = pickable(row);
     const double span = Glyphs::span(1.0F);
     const double glyph = box.y + ((box.h - span) / 2.0);
     const double lane = box.x + 24.0 + (static_cast<double>(row.depth) * INDENT) + ((18.0 - span) / 2.0);
     const double left = box.x + 52.0 + (static_cast<double>(row.depth + (row.folder ? 1 : 0)) * INDENT);
-    double right = box.x + box.w - (row.folder ? 4.0 + BUTTON : over ? 4.0 + (BUTTON * BUTTONS) : 12.0);
+    double right = box.x + box.w
+                   - (row.folder ? (offered ? 4.0 + BUTTON : 12.0)
+                      : over     ? 4.0 + (BUTTON * BUTTONS)
+                                 : 12.0);
 
     if (picked || over) {
         painter.round(box, Theme::radiusSmall - 2.0, picked ? palette.accentSoft : palette.hover);
@@ -308,11 +336,13 @@ void BrowserRows::paintRow(const Painter &painter, const BLRect &box, const int 
         // Always shown, as in the file picker: the only sign a folder can be taken.
         const bool hot = over && _overButton == TAKE;
 
-        Glyphs::draw(painter.context(),
-                     picked ? Glyphs::Glyph::Check : Glyphs::Glyph::Plus,
-                     BLPoint{box.x + box.w - 18.0 - (span / 2.0), glyph},
-                     1.0F,
-                     picked || hot ? palette.accent : Theme::alpha(palette.faint, 0.5));
+        if (offered) {
+            Glyphs::draw(painter.context(),
+                         picked ? Glyphs::Glyph::Check : Glyphs::Glyph::Plus,
+                         BLPoint{box.x + box.w - 18.0 - (span / 2.0), glyph},
+                         1.0F,
+                         picked || hot ? palette.accent : Theme::alpha(palette.faint, 0.5));
+        }
 
         if (folded && row.picks > 0) {
             const BLFont &small = painter.font(400, Theme::fontSmall);
@@ -339,7 +369,20 @@ void BrowserRows::paintRow(const Painter &painter, const BLRect &box, const int 
         }
     }
 
-    painter.row(painter.font(400, Theme::fontBody), BLRect{left, box.y, right - left, box.h}, row.name(), palette.text);
+    if (grayed) {
+        const BLFont &tiny = painter.font(600, Theme::fontTiny);
+        const double wide = painter.width(tiny, Filters::UNSUPPORTED);
+
+        painter.label(
+                tiny, BLRect{right - wide, box.y, wide, box.h}, Align::Start, Filters::UNSUPPORTED, palette.faint);
+
+        right -= wide + 12.0;
+    }
+
+    painter.row(painter.font(400, Theme::fontBody),
+                BLRect{left, box.y, right - left, box.h},
+                row.name(),
+                grayed ? palette.faint : palette.text);
 }
 
 void BrowserRows::hover(const Pointer &at) {
@@ -394,7 +437,7 @@ void BrowserRows::release(const Pointer &at) {
     const int index = State::get().browser.shown[static_cast<size_t>(line)];
     const State::BrowserRow &row = rowOf(index);
 
-    if (row.folder && (_ctrl || buttonAt(at.x) == TAKE)) {
+    if (row.folder && pickable(row) && (_ctrl || buttonAt(at.x) == TAKE)) {
         apply(index);
 
         return;
@@ -420,6 +463,10 @@ void BrowserRows::release(const Pointer &at) {
             return;
         default:
             break;
+    }
+
+    if (!pickable(row)) {
+        return;
     }
 
     // A listing starts with no anchor, and a Shift click without one toggles like any other.

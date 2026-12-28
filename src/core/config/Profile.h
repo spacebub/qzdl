@@ -36,6 +36,9 @@ struct FileEntry {
     // An absolute path with nothing at it when Storage::markGoneAddons last looked. Never saved.
     bool gone{false};
 
+    // An absolute path that was a folder then. Never saved.
+    bool folder{false};
+
     std::uint16_t group{0};
 };
 

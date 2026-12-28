@@ -33,10 +33,10 @@
 
 #include "core/config/FileBrowser.h"
 #include "core/config/Session.h"
+#include "core/launch/Addons.h"
 #include "gui/components/AddonList.h"
 #include "gui/components/BrowserBand.h"
 #include "gui/model/BrowserBridge.h"
-#include "gui/services/Filters.h"
 #include "gui/state/State.h"
 #include "support/Canvas.h"
 #include "support/Corpus.h"
@@ -195,7 +195,7 @@ ttk::Pointer point(const double x, const double y) {
 }
 
 bool wanted(const std::string_view name) {
-    return Filters::isAddon(name);
+    return Addons::typeOf(name) != Addons::Type::none;
 }
 
 // Runs the folder reads and the search under way to their end. Gives the time this thread spent on what they posted,

@@ -2,10 +2,20 @@
 
 ## Unreleased
 
+### Added
+
+- The file browser and the Add files dialog gray out files the source port cannot load and mark them unsupported. A drop leaves such files out and says so
+- Folders can be picked as add-ons only on ports that load folders
+
+### Changed
+
+- The port no longer gets add-ons it cannot load. They stay in the profile, marked unsupported, and load again when you go back to a port that takes them
+- The map list shows only maps from add-ons the port loads
+- Woof, Nugget Doom, Cherry Doom, Nyan Doom, Eternity and ZDoom list more versions. If you picked one by hand, check that it still matches yours
+
 ### Fixed
 
-- Getting UZDoom on Windows no longer downloads its debug files in place of the port. If you updated to UZDoom 5.0.4
-  or 5.0.5 with ZDL4, press Fetch again on its card, since the older version is still in place
+- Getting UZDoom on Windows no longer downloads its debug files in place of the port. If you updated to UZDoom 5.0.4 or 5.0.5 with ZDL4, press Fetch again on its card, since the older version is still in place
 
 ## 4.7.2 - 2026-12-07
 

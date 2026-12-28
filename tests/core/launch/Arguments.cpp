@@ -310,12 +310,46 @@ TEST_F(ArgumentsOf, AWarpIsMatchedWithoutCase) {
     EXPECT_TRUE(contains(Arguments::of(config), {"-warp", "2", "3"}));
 }
 
-TEST_F(ArgumentsOf, HereticAndStrifePatchesGoToDeh) {
-    Config config = on("crispy-heretic");
+TEST_F(ArgumentsOf, HereticAndStrifePatchesGoToDehOnTheirOwnPort) {
+    for (const auto &[port, patch] :
+         {std::pair{"crispy-heretic", "/mods/a.hhe"}, std::pair{"crispy-strife", "/mods/b.SEH"}}) {
+        Config config = on(port);
 
-    files(config, {"/mods/a.hhe", "/mods/b.SEH"});
+        files(config, {"/mods/a.hhe", "/mods/b.SEH", "/mods/c.deh"});
 
-    EXPECT_EQ(Arguments::of(config), (Strings{"-iwad", iwad(), "-deh", "/mods/a.hhe", "/mods/b.SEH"}));
+        EXPECT_EQ(Arguments::of(config), (Strings{"-iwad", iwad(), "-deh", patch})) << port;
+    }
+}
+
+TEST_F(ArgumentsOf, AddOnsThePortDoesNotLoadAreLeftOut) {
+    const std::string folder = tests::Sandbox::scratch("arguments-unsupported").string();
+    Config config = on("crispy-doom");
+
+    files(config, {"/mods/a.wad", "/mods/b.pk3", "/mods/c.7z", folder, "/mods/readme"});
+    Storage::markGoneAddons(profile(config));
+
+    for (FileEntry &entry : profile(config).files) {
+        entry.gone = false;
+    }
+
+    EXPECT_EQ(Arguments::of(config), (Strings{"-iwad", iwad(), "-file", "/mods/a.wad", "/mods/readme"}));
+
+    config.engines.front().file = "/games/gzdoom";
+
+    EXPECT_EQ(Arguments::of(config),
+              (Strings{"-iwad", iwad(), "-file", "/mods/a.wad", "/mods/b.pk3", "/mods/c.7z", folder, "/mods/readme"}));
+}
+
+TEST_F(ArgumentsOf, TheMapsKeyFollowsWhatThePortLoads) {
+    Config config = on("gzdoom");
+
+    files(config, {"/mods/a.wad", "/mods/b.pk3"});
+
+    const std::string both = Arguments::mapsKey(config);
+
+    config.engines.front().file = "/games/crispy-doom";
+
+    EXPECT_NE(Arguments::mapsKey(config), both);
 }
 
 namespace {
@@ -390,7 +424,7 @@ TEST_F(ArgumentsOf, OnlyAHeaderOfItsOwnGameKeepsAPatchOnChocolate) {
     EXPECT_EQ(line("chocolate-heretic"), (Strings{"-iwad", iwad(), "-deh", heretic}));
     EXPECT_EQ(line("chocolate-strife"), (Strings{"-iwad", iwad(), "-deh", strife}));
     EXPECT_EQ(line("chocolate-doom"), (Strings{"-iwad", iwad(), "-deh", doom}));
-    EXPECT_EQ(line("crispy-heretic"), (Strings{"-iwad", iwad(), "-deh", heretic, strife, doom}));
+    EXPECT_EQ(line("crispy-heretic"), (Strings{"-iwad", iwad(), "-deh", heretic}));
 }
 
 // The port drops a CR only before a line feed, and a first line without a line feed still counts.
@@ -473,10 +507,13 @@ TEST_F(ArgumentsOf, ThePatchWarningNamesEachPatchLeftOutAndSaysWhy) {
 
     Config heretic = on("chocolate-heretic");
 
-    files(heretic, {patches.headed});
+    const std::string foreign = (tests::Sandbox::scratch("arguments-foreign") / "headed.hhe").string();
+
+    launch::write(foreign, "Patch File for DeHackEd v3.0\n");
+    files(heretic, {foreign});
 
     EXPECT_EQ(notesOf(heretic).patchWarning,
-              "headed.deh is left out of the launch. The port quits on a patch unless its first line is Patch File "
+              "headed.hhe is left out of the launch. The port quits on a patch unless its first line is Patch File "
               "for HHE v1.0 or v1.1.");
 
     profile(config).files.back().enabled = false;
@@ -2224,7 +2261,7 @@ TEST_F(ArgumentsOf, HelionIsHandedOnlyThePatchItLoads) {
     files(config, {"/mods/a.bex", "/mods/b.hhe", "/mods/c.bex"});
     profile(config).files.front().enabled = false;
 
-    EXPECT_EQ(Arguments::of(config), (Strings{"-iwad", iwad(), "-deh", "/mods/b.hhe"}));
+    EXPECT_EQ(Arguments::of(config), (Strings{"-iwad", iwad(), "-deh", "/mods/c.bex"}));
 }
 
 TEST_F(ArgumentsOf, APortThatReadsEveryPatchIsHandedThemAll) {

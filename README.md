@@ -31,9 +31,13 @@ yours to get separately.
    **Launch**.
 
 Add-ons load in the order listed, and each can be switched off without being
-removed. A folder works as an add-on too, which is how an unpacked mod is
-loaded. In the file picker, click a folder row to open it, or its right edge to
-pick it.
+removed. A folder works as an add-on too on ports that load folders, which is
+how an unpacked mod is loaded. In the file picker, click a folder row to open
+it, or its right edge to pick it.
+
+Each port loads its own types of add-ons. The app grays out the other types and
+marks them unsupported. An add-on already in the profile stays there, but is not
+sent to the port.
 
 ## Engines
 

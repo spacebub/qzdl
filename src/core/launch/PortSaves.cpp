@@ -45,6 +45,7 @@
 #include "ttk/system/Paths.h"
 #include "ttk/system/Text.h"
 
+#include "core/launch/Addons.h"
 #include "core/launch/Arguments.h"
 #include "core/launch/Dialect.h"
 #include "core/launch/DosFiles.h"
@@ -451,14 +452,17 @@ struct Loaded {
 
 // The .wad files Woof loads from the add-ons, in order. A zip or pk3 adds each .wad at its root.
 std::vector<Loaded> loadedWads(const Config &config) {
+    const Dialect::Traits traits = Dialect::of(config);
     std::vector<Loaded> out;
 
     for (const FileEntry &entry : config.activeProfile().files) {
-        if (!entry.enabled || entry.gone) {
+        if (!Dialect::loads(traits, entry)) {
             continue;
         }
 
-        if (Text::iends_with(entry.file, ".wad")) {
+        const Addons::Type type = Addons::typeOf(entry.file, entry.folder);
+
+        if (type == Addons::Type::wad) {
             const MapFile::Maps &maps = MapFile::maps(entry.file);
 
             out.push_back({.name = std::filesystem::path(entry.file).filename().string(), .lumps = maps.names});
@@ -466,7 +470,7 @@ std::vector<Loaded> loadedWads(const Config &config) {
             continue;
         }
 
-        if (!Text::iends_with(entry.file, ".zip") && !Text::iends_with(entry.file, ".pk3")) {
+        if (!Addons::has(Addons::Type::zip | Addons::Type::pk3, type)) {
             continue;
         }
 
@@ -613,15 +617,17 @@ std::filesystem::path dsdaDataFolder(const Config &config, const Dialect::Traits
     };
 
     for (const FileEntry &entry : config.activeProfile().files) {
-        if (!entry.enabled || entry.gone) {
+        if (!Dialect::loads(traits, entry)) {
             continue;
         }
 
-        if (Text::iends_with(entry.file, ".zip")) {
+        const Addons::Type type = Addons::typeOf(entry.file, entry.folder);
+
+        if (type == Addons::Type::zip) {
             for (const std::string &inner : zippedWads(entry.file)) {
                 add(dsdaStem(inner));
             }
-        } else if (Text::iends_with(entry.file, ".wad")) {
+        } else if (type == Addons::Type::wad) {
             add(dsdaStem(entry.file));
         }
     }
@@ -736,10 +742,9 @@ bool demoStopsExpansions(const Config &config, const Dialect::Traits &traits) {
                || traits.has(Dialect::Feature::recordingStopsExpansions);
     }
 
-    return traits.has(Dialect::Feature::playdemo)
-           && std::ranges::any_of(config.activeProfile().files, [](const FileEntry &entry) {
-                  return entry.enabled && !entry.gone && Text::iends_with(entry.file, ".lmp");
-              });
+    return std::ranges::any_of(config.activeProfile().files, [&traits](const FileEntry &entry) {
+        return Addons::typeOf(entry.file, entry.folder) == Addons::Type::demo && Dialect::loads(traits, entry);
+    });
 }
 
 // Whether the path ends in a file of this name, in any case.
@@ -760,8 +765,8 @@ bool playsPwadExpansion(const Config &config, const Dialect::Traits &traits) {
     static constexpr std::string_view MASTER_LEVELS = "masterlevels.wad";
 
     const std::vector<FileEntry> &files = config.activeProfile().files;
-    const auto loaded = [](const FileEntry &entry) {
-        return entry.enabled && !entry.gone && Text::iends_with(entry.file, ".wad");
+    const auto loaded = [&traits](const FileEntry &entry) {
+        return Addons::typeOf(entry.file, entry.folder) == Addons::Type::wad && Dialect::loads(traits, entry);
     };
 
     if (std::ranges::none_of(files, [&loaded](const FileEntry &entry) {

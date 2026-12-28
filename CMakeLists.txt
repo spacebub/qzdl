@@ -182,7 +182,7 @@ endif ()
 # One self-contained binary. This keeps yyjson static.
 set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
 
-set(QZDL_TINYTK_VERSION v1.24.0)
+set(QZDL_TINYTK_VERSION v1.25.0)
 
 include(cmake/GitRevision.cmake)
 

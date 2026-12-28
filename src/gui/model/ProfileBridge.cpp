@@ -291,6 +291,12 @@ void ProfileBridge::push() const {
     state.dosExit = profile.on(Switch::dosExit);
     state.captureOutput = profile.on(Switch::captureOutput);
     state.features = traits.features;
+
+    if (std::exchange(state.addons, traits.addons) != traits.addons) {
+        ++state.filesRev;
+        ++State::get().browser.rev;
+    }
+
     state.monsterChoices = Arguments::monsterChoices(traits);
     state.monstersPlayed = Arguments::playedMonsters(profile.monsters, traits);
     state.monstersHint = Arguments::monstersHint(traits);

@@ -158,6 +158,22 @@ TEST(FiltersSplit, AFolderIsTakenOnlyWhereFoldersAre) {
     EXPECT_TRUE(Filters::split({folder}, Filters::port(), false).taken.empty());
 }
 
+TEST(FiltersSplit, AddOnsThePortDoesNotLoadAreToldFromFilesThatAreNone) {
+    const std::string folder = tests::Sandbox::scratch("filters-types").string();
+    const std::vector<std::string> paths = {"/mods/a.wad", "/mods/b.pk3", "/mods/notes.txt", folder};
+    const Filters::Dropped dropped = Filters::split(paths, Addons::Type::wad);
+
+    EXPECT_EQ(dropped.taken, (std::vector<std::string>{"/mods/a.wad"}));
+    EXPECT_EQ(dropped.unsupported, (std::vector<std::string>{"b.pk3", "filters-types"}));
+    EXPECT_EQ(dropped.left, (std::vector<std::string>{"notes.txt"}));
+}
+
+TEST(FiltersUnsupported, TheSentenceNamesTheEngine) {
+    EXPECT_EQ(Filters::unsupported({"b.pk3"}, "Crispy Doom"), "Crispy Doom does not load b.pk3, so it was left out.");
+    EXPECT_EQ(Filters::unsupported({"b.pk3", "maps"}, "Crispy Doom"),
+              "Crispy Doom does not load b.pk3 and maps, so they were left out.");
+}
+
 TEST(FiltersListed, PastThreeNamesTheRestAreCounted) {
     EXPECT_EQ(Filters::listed({"a", "b", "c", "d"}), "a, b, c and d");
     EXPECT_EQ(Filters::listed({"a", "b", "c", "d", "e", "f"}), "a, b, c and 3 more");

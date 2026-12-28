@@ -24,17 +24,18 @@
 
 #include "ttk/dialogs/FilePicker.h"
 
+#include "core/launch/Addons.h"
+
 namespace Filters {
 
 // What a source port takes as the game.
 const std::vector<std::string> &game();
 
-// Every game kind, and the patches, demos and configs the add-on list takes as well.
+// Every type the add-on list knows, whether or not the port loads it.
 const std::vector<std::string> &addon();
 
-// Whether `name` passes addon(). The search asks this of every file it reads, so the endings are taken from the
-// patterns once.
-[[nodiscard]] bool isAddon(std::string_view name);
+// Shown beside an add-on the port does not load.
+inline constexpr const char *UNSUPPORTED = "unsupported";
 
 const std::vector<std::string> &port();
 const std::vector<std::string> &zdl();
@@ -52,17 +53,26 @@ using Names = std::vector<std::string>;
 struct Dropped {
     Names taken;
     Names left;
+
+    // Add-ons the port does not load.
+    Names unsupported;
 };
 
 // Takes the files that pass `patterns`, and folders as well when `folders`. Taken paths come in
 // the form the pickers give.
 [[nodiscard]] Dropped split(const Names &paths, const Names &patterns, bool folders);
 
+// Takes the add-ons whose type is in `loads`.
+[[nodiscard]] Dropped split(const Names &paths, Addons::Type loads);
+
 // "a, b and c", and past three names the rest are counted, as in "a, b, c and 2 more".
 [[nodiscard]] std::string listed(const Names &names);
 
 // Names what a drop left out, as "a.txt is not a game" or "a.txt and b.png are not games".
 [[nodiscard]] std::string leftOut(const Names &names, const std::string &one, const std::string &many);
+
+// Names the add-ons of a drop the engine does not load.
+[[nodiscard]] std::string unsupported(const Names &names, const std::string &engine);
 }
 
 // Which of the config's last directories a picker starts in and remembers.

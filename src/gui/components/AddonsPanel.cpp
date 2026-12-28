@@ -26,6 +26,7 @@
 #include "ttk/toolkit/layout/Box.h"
 #include "ttk/toolkit/layout/Spacer.h"
 
+#include "core/launch/Addons.h"
 #include "gui/components/AddonsPanel.h"
 #include "gui/components/BrowserBand.h"
 #include "gui/components/Parts.h"
@@ -116,18 +117,27 @@ AddonsPanel::AddonsPanel(Reach *reach) : _reach(reach) {
     _loaded->kind(Pill::Kind::Muted)->dot(false);
 
     GlyphButton *add = head->append(std::make_unique<GlyphButton>(Glyphs::Glyph::Plus, [this] {
-        _reach->files.open("Add files",
-                           Filters::addon(),
-                           false,
-                           true,
-                           true,
-                           LastDir::WAD,
-                           [this](const std::vector<std::string> &paths, bool) {
-                               _reach->config.lists().addFiles(paths);
-                               _split->files->sync();
-                               _split->files->scroll_to(_split->files->reach());
-                               _reach->touch();
-                           });
+        const Addons::Type types = State::get().cfg.addons;
+
+        _reach->files.open(
+                "Add files",
+                Filters::addon(),
+                false,
+                Addons::has(types, Addons::Type::folder),
+                true,
+                LastDir::WAD,
+                [this](const std::vector<std::string> &paths, bool) {
+                    _reach->config.lists().addFiles(paths);
+                    _split->files->sync();
+                    _split->files->scroll_to(_split->files->reach());
+                    _reach->touch();
+                },
+                {},
+                {},
+                [types](const std::string_view name) {
+                    return Addons::takes(types, Addons::typeOf(name)) ? std::string()
+                                                                      : std::string(Filters::UNSUPPORTED);
+                });
     }));
 
     add->tooltip("Add files");
@@ -174,8 +184,9 @@ void AddonsPanel::sync() const {
     _view->set_current(static_cast<int>(State::get().nav.addons));
     _newGroup->set_visible(cfg.groupAddons);
 
-    // A ticked patch the launch leaves out does not load.
-    const auto loads = cfg.enabledCount - std::ranges::count_if(cfg.files, &State::FileRow::leftOut);
+    const auto loads = std::ranges::count_if(cfg.files, [&cfg](const State::FileRow &row) {
+        return row.loaded && !row.leftOut && Addons::takes(cfg.addons, row.type);
+    });
 
     _loaded->set_visible(!cfg.files.empty());
     _loaded->set_text(std::cmp_equal(loads, cfg.files.size())

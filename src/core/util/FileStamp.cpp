@@ -43,7 +43,9 @@ FileStamp followed(const std::filesystem::path &path) {
         out.seconds = seconds.count();
         out.nanoseconds = std::chrono::duration_cast<std::chrono::nanoseconds>(since - seconds).count();
 
-        if (std::filesystem::is_regular_file(path, code)) {
+        out.folder = std::filesystem::is_directory(path, code);
+
+        if (!out.folder && std::filesystem::is_regular_file(path, code)) {
             out.size = std::filesystem::file_size(path, code);
         }
     }
@@ -74,6 +76,7 @@ FileStamp FileStamp::of(const std::filesystem::path &path) {
 
     return FileStamp{
             .there = true,
+            .folder = folder,
             .size = folder ? 0 : (static_cast<std::uintmax_t>(data.nFileSizeHigh) << 32U) | data.nFileSizeLow,
             .seconds = static_cast<std::int64_t>(ticks / TICKS),
             .nanoseconds = static_cast<std::int64_t>((ticks % TICKS) * 100),
@@ -95,6 +98,7 @@ FileStamp FileStamp::of(const std::string &path) {
 
     return FileStamp{
             .there = true,
+            .folder = S_ISDIR(info.st_mode),
             .size = S_ISREG(info.st_mode) ? static_cast<std::uintmax_t>(info.st_size) : 0,
             .seconds = static_cast<std::int64_t>(info.st_mtim.tv_sec),
             .nanoseconds = static_cast<std::int64_t>(info.st_mtim.tv_nsec),

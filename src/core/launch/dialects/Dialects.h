@@ -53,16 +53,30 @@ inline constexpr Features NODE_TUNING = Feature::netmode | Feature::dup | Featur
 
 inline constexpr Features NETGAME_DERIVED = NETGAME_ZDOOM | NETGAME_CHOCOLATE | NETGAME_PRBOOM;
 
-inline constexpr Features COMMON =
-        Feature::skill | Feature::noMonsters | Feature::fast | Feature::warp | Feature::pwads | Feature::playdemo;
+inline constexpr Features COMMON = Feature::skill | Feature::noMonsters | Feature::fast | Feature::warp;
+
+// What Boom and most of its descendants load.
+inline constexpr Addons::Type BOOM_ADDONS = Addons::Type::wad | Addons::Type::dehacked | Addons::Type::demo;
+
+// The switches that follow from the add-ons a port loads.
+inline constexpr Features ADDON_DERIVED = Feature::pwads | Feature::deh | Feature::exec | Feature::playdemo;
+
+// Sets the add-ons and the switches for them, so the two never disagree.
+constexpr void setAddons(Traits &traits, const Addons::Type addons) {
+    using enum Addons::Type;
+
+    const auto when = [addons](const Addons::Type types, const Feature feature) {
+        return Addons::has(addons, types) ? Features(feature) : Features();
+    };
+
+    traits.addons = addons;
+    traits.features &= ~ADDON_DERIVED;
+    traits.features |= when(Addons::CONTENT, Feature::pwads) | when(Addons::PATCHES, Feature::deh)
+                       | when(config, Feature::exec) | when(demo, Feature::playdemo);
+}
 
 // False for traits that change a feature twice, repeat the baseline, or spell an option against its kind.
-// Also false for traits that spell deh and bex apart, since the launch puts every patch behind one switch.
 [[nodiscard]] constexpr bool sound(const Traits &traits) {
-    if (dialects::resolve(traits, Feature::deh).name != dialects::resolve(traits, Feature::bex).name) {
-        return false;
-    }
-
     // A taken demo bit that Arguments::takenDemo would never read is a mistake.
     const bool numbers = traits.has(Feature::numbersTakenDemo);
     const bool continues = traits.has(Feature::continuesTakenDemo);
@@ -106,9 +120,11 @@ inline constexpr Features COMMON =
 inline void unsound() {
 }
 
-// Adds what follows from the kind of netgame, the complevels and the replays. A constant that is not sound
+// Adds what follows from the add-ons, the kind of netgame, the complevels and the replays. A constant that is not sound
 // fails the build.
 [[nodiscard]] constexpr Traits defined(Traits traits) {
+    setAddons(traits, traits.addons);
+
     Features now = traits.features & ~NETGAME_DERIVED;
 
     switch (traits.netgame) {
@@ -159,6 +175,10 @@ inline void unsound() {
 
     if (release.line != PortLine::none) {
         traits.line = release.line;
+    }
+
+    if (release.addons != Addons::Type::none) {
+        setAddons(traits, release.addons);
     }
 
     if (release.special != nullptr) {
@@ -265,19 +285,21 @@ struct Era {
     Features gains{};
     std::span<const Spelling> changes{};
     PortLine line{PortLine::none};
+    Addons::Type addons{Addons::Type::none};
     void (*special)(Traits &traits){nullptr};
 };
 
 inline constexpr Era NEWEST{};
 
-// One step older than the era above. The lacks and gains add up. The changes, line and special of the step replace
-// those above when it sets them.
+// One step older than the era above. The lacks and gains add up. The changes, line, add-ons and special of the step
+// replace those above when it sets them.
 [[nodiscard]] constexpr Era older(const Era &above, const Era &step) {
     return {
             .lacks = above.lacks | step.lacks,
             .gains = above.gains | step.gains,
             .changes = step.changes.empty() ? above.changes : step.changes,
             .line = step.line == PortLine::none ? above.line : step.line,
+            .addons = step.addons == Addons::Type::none ? above.addons : step.addons,
             .special = step.special == nullptr ? above.special : step.special,
     };
 }
@@ -290,6 +312,7 @@ inline constexpr Era NEWEST{};
             .gains = era.gains,
             .changes = era.changes,
             .line = era.line,
+            .addons = era.addons,
             .special = era.special,
     };
 }
@@ -367,14 +390,14 @@ extern const Releases<2> UZDOOM_RELEASES;
 extern const Releases<2> VKDOOM_RELEASES;
 extern const Releases<3> SKULLTAG_RELEASES;
 extern const Releases<3> ZANDRONUM_RELEASES;
-extern const Releases<4> ZDOOM_RELEASES;
+extern const Releases<5> ZDOOM_RELEASES;
 extern const Releases<10> DSDA_RELEASES;
-extern const Releases<6> NYAN_RELEASES;
+extern const Releases<7> NYAN_RELEASES;
 extern const Releases<10> PRBOOM_PLUS_RELEASES;
-extern const Releases<8> WOOF_RELEASES;
-extern const Releases<8> NUGGET_RELEASES;
-extern const Releases<2> CHERRY_RELEASES;
-extern const Releases<6> ETERNITY_RELEASES;
+extern const Releases<10> WOOF_RELEASES;
+extern const Releases<9> NUGGET_RELEASES;
+extern const Releases<3> CHERRY_RELEASES;
+extern const Releases<8> ETERNITY_RELEASES;
 extern const Releases<7> HELION_RELEASES;
 extern const Releases<5> CHOCOLATE_RELEASES;
 extern const Releases<16> CRISPY_RELEASES;

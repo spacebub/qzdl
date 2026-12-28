@@ -72,11 +72,12 @@ std::string_view helionWord(const int level) {
 }
 
 constexpr Traits HELION_TRAITS = defined({
-        .features = COMMON | recognised | iwad | configFile | saveFolder | deh | bex | onePatch | map | longWarp
-                    | loadgame | replays | soloNet | levelstat | pistolStart | nomusic | displayKept,
+        .features = COMMON | recognised | iwad | configFile | saveFolder | onePatch | map | longWarp | loadgame
+                    | replays | soloNet | levelstat | pistolStart | nomusic | displayKept,
         .saveExt = ".hsg",
         .configName = "helion",
         .changes = HELION_CHANGES,
+        .addons = Addons::WADS | Addons::ZIPS | Addons::Type::folder | Addons::Type::dehacked | Addons::Type::demo,
         .dialect = Dialect::helion,
         .loads = SaveNames::name,
         .netgame = Netgames::none,

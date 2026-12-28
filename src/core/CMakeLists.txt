@@ -22,6 +22,7 @@ add_library(qzdl_core STATIC
         config/Versions.h
 
         # launch
+        launch/Addons.h
         launch/Arguments.cpp
         launch/Arguments.h
         launch/Command.cpp

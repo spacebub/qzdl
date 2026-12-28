@@ -64,7 +64,6 @@ constexpr std::array DSDA_CHANGES = std::to_array<Spelling>({
 });
 // NOLINTEND(readability-trailing-comma)
 
-// A .bex goes behind -deh, since Eternity reads patches only from the first -deh on.
 constexpr std::array ETERNITY_OWN = std::to_array<Spelling>({
         {saveFolder, {"-save"}},
         {noAutoload, {"-noload"}},
@@ -73,6 +72,12 @@ constexpr std::array ETERNITY_OWN = std::to_array<Spelling>({
 });
 
 constexpr std::array ETERNITY_CHANGES = join(TURBO_TO_400, ETERNITY_OWN);
+
+// A file of any other extension stops DSDA-Doom, a .pk3 too.
+constexpr Addons::Type DSDA_ADDONS = BOOM_ADDONS | Addons::Type::zip;
+
+// Eternity tells a WAD and a ZIP by the content.
+constexpr Addons::Type ETERNITY_ADDONS = BOOM_ADDONS | Addons::WADS | Addons::ZIPS | Addons::Type::folder;
 
 // -loadgame is read from 0.30.0.
 constexpr Era DSDA_0_28_3{.lacks = loadgame};
@@ -86,23 +91,28 @@ constexpr Era DSDA_0_27{.lacks = DSDA_0_28.lacks, .gains = DSDA_0_28.gains | con
 // -record stops without -skill from 0.27.0.
 constexpr Era DSDA_0_26{.lacks = DSDA_0_27.lacks | recordsWithSkill, .gains = DSDA_0_28.gains | homeDotFolder};
 
-// -chain_episodes and -game_speed are read from 0.26.0. The data root stops taking a folder slot there.
+// -chain_episodes, -game_speed and ZIP files are read from 0.26.0. The data root stops taking a folder slot there.
 constexpr Era DSDA_0_25{
         .lacks = DSDA_0_26.lacks | chainEpisodes | gameSpeed,
         .gains = DSDA_0_26.gains | dataRootTakesSlot,
+        .addons = BOOM_ADDONS,
 };
 
 // -record stops without -complevel from 0.25.0.
-constexpr Era DSDA_0_22_3{.lacks = DSDA_0_25.lacks | recordsWithComplevel, .gains = DSDA_0_25.gains};
+constexpr Era DSDA_0_22_3 = older(DSDA_0_25, {.lacks = recordsWithComplevel});
 
 // -loadgame is ignored from 0.22.3 on.
-constexpr Era DSDA_0_21_2{.lacks = DSDA_0_22_3.lacks & ~Features(loadgame), .gains = DSDA_0_25.gains};
+constexpr Era DSDA_0_21_2{
+        .lacks = DSDA_0_22_3.lacks & ~Features(loadgame),
+        .gains = DSDA_0_22_3.gains,
+        .addons = DSDA_0_22_3.addons,
+};
 
 // -pistolstart is read from 0.21.2.
-constexpr Era DSDA_0_19{.lacks = DSDA_0_21_2.lacks | pistolStart, .gains = DSDA_0_25.gains};
+constexpr Era DSDA_0_19 = older(DSDA_0_21_2, {.lacks = pistolStart});
 
 // From 0.19.0 the default settings give a demo already there a numbered name beside it.
-constexpr Era DSDA_0_18{.lacks = DSDA_0_19.lacks | numbersTakenDemo, .gains = DSDA_0_25.gains};
+constexpr Era DSDA_0_18 = older(DSDA_0_19, {.lacks = numbersTakenDemo});
 
 // From 2.6.66 the dot folder in the home is used only when it is there.
 constexpr Era PRBOOM_PLUS_2_6_1{.gains = homeDotFolder};
@@ -135,11 +145,16 @@ constexpr Era PRBOOM_PLUS_2_4_6_1 = older(PRBOOM_PLUS_2_4_8_2, {.lacks = continu
 // -solo-net is read from 2.4.6.1.
 constexpr Era PRBOOM_PLUS_2_4_3_1 = older(PRBOOM_PLUS_2_4_6_1, {.lacks = soloNet});
 
+// Heretic patches load from Nyan Doom 1.4.2.
+constexpr Era NYAN_1_2_1 = older(DSDA_0_28_3, {.addons = DSDA_ADDONS});
+constexpr Era NYAN_1_1_8 = older(DSDA_0_28, {.addons = DSDA_ADDONS});
+
 // -recordfromto stops without -skill from Nyan Doom 1.1.5 to 1.1.7.
-constexpr Era NYAN_1_1_1{.lacks = DSDA_0_28.lacks, .gains = DSDA_0_26.gains};
+constexpr Era NYAN_1_1_5 = older(DSDA_0_27, {.addons = DSDA_ADDONS});
+constexpr Era NYAN_1_1_1{.lacks = DSDA_0_28.lacks, .gains = DSDA_0_26.gains, .addons = DSDA_ADDONS};
 
 // -lr is read from Nyan Doom 1.1.1.
-constexpr Era NYAN_1_1{.lacks = NYAN_1_1_1.lacks | limitRemoving, .gains = NYAN_1_1_1.gains};
+constexpr Era NYAN_1_1{.lacks = NYAN_1_1_1.lacks | limitRemoving, .gains = NYAN_1_1_1.gains, .addons = DSDA_ADDONS};
 
 // -fullscreen and -window are read up to 4.01.00. The port does not save the choice.
 constexpr Era ETERNITY_4_01{.gains = fullscreen | windowed};
@@ -147,12 +162,18 @@ constexpr Era ETERNITY_4_01{.gains = fullscreen | windowed};
 // From 4.01.00 -warp takes a map name and -recordfromto is read.
 constexpr Era ETERNITY_4_00 = older(ETERNITY_4_01, {.lacks = map | continues});
 
+// Folders load from 3.42.02.
+constexpr Era ETERNITY_3_40_46 = older(ETERNITY_4_00, {.addons = ETERNITY_ADDONS & ~Addons::Type::folder});
+
 // From 3.40.46 on Linux the user folder sits in the XDG config folder. The search for the base folder tries the
 // install folder before the folder beside the program.
-constexpr Era ETERNITY_3_40_37 = older(ETERNITY_4_00, {.lacks = userFolderInConfigHome | installedBaseFolder});
+constexpr Era ETERNITY_3_40_30 = older(ETERNITY_3_40_46, {.lacks = userFolderInConfigHome | installedBaseFolder});
+
+// ZIP files load from 3.40.30. Before it the extension decides, not the content.
+constexpr Era ETERNITY_3_40_25 = older(ETERNITY_3_40_30, {.addons = BOOM_ADDONS});
 
 // From 3.40.25 saves go in a user folder.
-constexpr Era ETERNITY_3_40_20 = older(ETERNITY_3_40_37, {.lacks = userFolder});
+constexpr Era ETERNITY_3_40_20 = older(ETERNITY_3_40_25, {.lacks = userFolder});
 
 // From 3.40.10 -vanilla sets the compatibility options before the game starts.
 constexpr Era ETERNITY_3_40_00 = older(ETERNITY_3_40_20, {.lacks = vanillaMode});
@@ -160,13 +181,14 @@ constexpr Era ETERNITY_3_40_00 = older(ETERNITY_3_40_20, {.lacks = vanillaMode})
 }
 
 constexpr Traits PRBOOM_PLUS_TRAITS = defined({
-        .features = COMMON | recognised | iwad | configFile | saveFolder | deh | bex | noAutoload | nosfx | fullscreen
-                    | windowed | respawn | longWarp | loadgame | replays | timedemo | fastdemo | longtics | soloNet
+        .features = COMMON | recognised | iwad | configFile | saveFolder | noAutoload | nosfx | fullscreen | windowed
+                    | respawn | longWarp | loadgame | replays | timedemo | fastdemo | longtics | soloNet
                     | continuesTakenDemo | restartsVanillaDemo | continues | levelstat | pistolStart | nomusic | shotdir
                     | coopSpawns | noCheats | stroller | turbo | dogs,
         .saveExt = ".dsg",
         .configName = "prboom",
         .changes = PRBOOM_CHANGES,
+        .addons = BOOM_ADDONS,
         .lastSlot = LAST_BYTE_SLOT,
         .dialect = Dialect::prboom,
         .loads = SaveNames::slot,
@@ -177,7 +199,12 @@ constexpr Traits PRBOOM_PLUS_TRAITS = defined({
 
 // GLBoom and Rude keep configs of their own.
 constexpr Traits GLBOOM_PLUS_TRAITS = withConfig(PRBOOM_PLUS_TRAITS, "glboom");
-constexpr Traits RUDE_TRAITS = withConfig(PRBOOM_PLUS_TRAITS, "rude");
+constexpr Traits RUDE_TRAITS = [] {
+    Traits rude = withConfig(PRBOOM_PLUS_TRAITS, "rude");
+    rude.addons = BOOM_ADDONS | Addons::WADS;
+
+    return defined(rude);
+}();
 
 // The original PrBoom always keeps its settings and saves in ~/.prboom off Windows. It goes on from the last save in
 // a demo already there at every complevel.
@@ -193,14 +220,15 @@ constexpr Traits PRBOOM_TRAITS = [] {
 constexpr Traits GLBOOM_TRAITS = withConfig(PRBOOM_TRAITS, "glboom");
 
 constexpr Traits DSDA_TRAITS = defined({
-        .features = COMMON | recognised | iwad | configFile | saveFolder | deh | bex | noAutoload | nosfx | fullscreen
-                    | windowed | respawn | longWarp | loadgame | replays | timedemo | fastdemo | recordsWithComplevel
+        .features = COMMON | recognised | iwad | configFile | saveFolder | noAutoload | nosfx | fullscreen | windowed
+                    | respawn | longWarp | loadgame | replays | timedemo | fastdemo | recordsWithComplevel
                     | recordsWithSkill | longtics | soloNet | numbersTakenDemo | continues | continueComplevel
                     | levelstat | pistolStart | nomusic | shotdir | coopSpawns | chainEpisodes | noCheats | stroller
                     | turbo | gameSpeed,
         .saveExt = ".dsg",
         .configName = "dsda",
         .changes = DSDA_CHANGES,
+        .addons = DSDA_ADDONS,
         .lastSlot = 118,
         .dialect = Dialect::dsda,
         .loads = SaveNames::slot,
@@ -214,19 +242,20 @@ constexpr Traits NYAN_TRAITS = [] {
     Traits nyan = DSDA_TRAITS;
     nyan.features |= limitRemoving;
     nyan.configName = "nyan";
+    nyan.addons = DSDA_ADDONS | Addons::Type::hhe;
     nyan.line = PortLine::nyan;
 
     return defined(nyan);
 }();
 
 constexpr Traits ETERNITY_TRAITS = defined({
-        .features = COMMON | recognised | iwad | configFile | saveFolder | deh | bex | noAutoload | nosfx | respawn
-                    | map | longWarp | loadgame | replays | timedemo | fastdemo | soloNet | continues | nomusic
-                    | vanillaMode | turbo | gameSpeed | dogs | dmflags | userFolder | userFolderInConfigHome
-                    | installedBaseFolder,
+        .features = COMMON | recognised | iwad | configFile | saveFolder | noAutoload | nosfx | respawn | map | longWarp
+                    | loadgame | replays | timedemo | fastdemo | soloNet | continues | nomusic | vanillaMode | turbo
+                    | gameSpeed | dogs | dmflags | userFolder | userFolderInConfigHome | installedBaseFolder,
         .saveExt = ".dsg",
         .configName = "eternity",
         .changes = ETERNITY_CHANGES,
+        .addons = ETERNITY_ADDONS,
         .dialect = Dialect::eternity,
         .loads = SaveNames::slot,
         .netgame = Netgames::none,
@@ -253,9 +282,10 @@ constexpr Releases<DSDA_RANGES.size()> DSDA_RELEASES(DSDA_TRAITS, DSDA_RANGES);
 // Nyan Doom stops on any switch it does not know, so an older release must get none of the newer ones.
 constexpr std::array NYAN_RANGES = std::to_array<VersionRange>({
         row("1.6.1", "1.6.1 and later", NEWEST),
-        row("1.2.1", "1.2.1 to 1.6.0", DSDA_0_28_3),
-        row("1.1.8", "1.1.8 to 1.2.0", DSDA_0_28),
-        row("1.1.5", "1.1.5 to 1.1.7", DSDA_0_27),
+        row("1.4.2", "1.4.2 to 1.6.0", DSDA_0_28_3),
+        row("1.2.1", "1.2.1 to 1.4.1", NYAN_1_2_1),
+        row("1.1.8", "1.1.8 to 1.2.0", NYAN_1_1_8),
+        row("1.1.5", "1.1.5 to 1.1.7", NYAN_1_1_5),
         row("1.1.1", "1.1.1 to 1.1.4", NYAN_1_1_1),
         row("1.1.0", "1.1.0", NYAN_1_1),
 });
@@ -282,8 +312,10 @@ constexpr Releases<PRBOOM_PLUS_RANGES.size()> PRBOOM_PLUS_RELEASES(PRBOOM_PLUS_T
 constexpr std::array ETERNITY_RANGES = std::to_array<VersionRange>({
         row("4.02.00", "4.02.00 and later", NEWEST),
         row("4.01.00", "4.01.00", ETERNITY_4_01),
-        row("3.40.46", "3.40.46 to 4.00.00", ETERNITY_4_00),
-        row("3.40.25", "3.40.25 to 3.40.37", ETERNITY_3_40_37),
+        row("3.42.02", "3.42.02 to 4.00.00", ETERNITY_4_00),
+        row("3.40.46", "3.40.46", ETERNITY_3_40_46),
+        row("3.40.30", "3.40.30 to 3.40.37", ETERNITY_3_40_30),
+        row("3.40.25", "3.40.25", ETERNITY_3_40_25),
         row("3.40.10", "3.40.10 to 3.40.20", ETERNITY_3_40_20),
         row("3.40.00", "3.40.00", ETERNITY_3_40_00),
 });

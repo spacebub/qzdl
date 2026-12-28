@@ -580,7 +580,7 @@ TEST_F(EntryDialogTest, NuggetAndCherryAreListedWithVersionsOfTheirOwn) {
 
         canvas.ui().focus(version);
 
-        for (int step = 0; step < 8; ++step) {
+        for (int step = 0; step < 12; ++step) {
             key(ttk::Code::Down);
         }
 

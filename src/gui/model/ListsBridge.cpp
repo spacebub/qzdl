@@ -208,6 +208,7 @@ void ListsBridge::push() const {
                 .loaded = entry.enabled,
                 .missing = path.is_absolute() ? entry.gone : missing(path),
                 .leftOut = false,
+                .type = Addons::typeOf(entry.file, entry.folder),
                 .group = grouped ? groupName(profile.fileGroups, entry.group) : std::string{},
         });
     }

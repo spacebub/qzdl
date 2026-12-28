@@ -65,8 +65,11 @@ std::filesystem::path extraConfigFile(const std::filesystem::path &config) {
 void markGoneAddons(Profile &profile) {
     for (FileEntry &entry : profile.files) {
         const std::filesystem::path path(entry.file);
+        const bool absolute = path.is_absolute();
+        const FileStamp stamp = absolute ? FileStamp::of(path) : FileStamp{};
 
-        entry.gone = path.is_absolute() && !FileStamp::of(path).there;
+        entry.gone = absolute && !stamp.there;
+        entry.folder = stamp.folder;
     }
 }
 

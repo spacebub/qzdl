@@ -26,6 +26,7 @@
 #include "core/config/Config.h"
 #include "core/config/FileBrowser.h"
 #include "core/config/Options.h"
+#include "core/launch/Addons.h"
 #include "core/launch/Arguments.h"
 #include "core/launch/Dialect.h"
 #include "core/launch/Feature.h"
@@ -134,6 +135,8 @@ struct FileRow {
 
     // Ticked, and left out of the launch because the port would quit on it.
     bool leftOut = false;
+
+    Addons::Type type{};
 
     // The name of the group the file is in. Empty when it has none or the add-ons are not grouped.
     std::string group;
@@ -324,6 +327,9 @@ struct Cfg {
 
     // What the port of the active profile can do.
     Dialect::Features features;
+
+    // The add-ons it loads.
+    Addons::Type addons{Addons::EVERY};
 
     int skill = 0;
 

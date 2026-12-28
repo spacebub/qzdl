@@ -32,6 +32,7 @@
 #include <gtest/gtest.h>
 
 #include "Launch.h"
+#include "core/launch/Addons.h"
 #include "core/launch/Dialect.h"
 #include "core/launch/KnownPorts.h"
 #include "core/launch/dialects/Dialects.h"
@@ -93,7 +94,6 @@ TEST(DialectOf, GzdoomIsTheZdoomFamilyLoadingSavesByName) {
     EXPECT_EQ(traits.loads, SaveNames::name);
     EXPECT_EQ(traits.saveExt, ".zds");
     EXPECT_EQ(spelled(traits, Feature::deh), "-deh");
-    EXPECT_EQ(spelled(traits, Feature::bex), "-deh");
     EXPECT_TRUE(traits.has(Feature::netmode));
     EXPECT_FALSE(traits.has(Feature::dos));
 }
@@ -135,7 +135,6 @@ TEST(DialectOf, TheCrispyFlatpakIsNamedByThePortItRuns) {
     EXPECT_EQ(traits.configName, "crispy");
     EXPECT_EQ(traits.line, PortLine::crispy);
     EXPECT_TRUE(traits.has(Feature::levelstat));
-    EXPECT_EQ(spelled(traits, Feature::bex), "-deh");
 }
 #endif
 
@@ -240,7 +239,6 @@ TEST(DialectOf, SkulltagTakesFullscreenAsACvarAndLoadsSavesByPath) {
     EXPECT_EQ(Dialect::arg(traits, Feature::fullscreen).word, "1");
     EXPECT_EQ(spelled(traits, Feature::windowed), "+fullscreen");
     EXPECT_EQ(Dialect::arg(traits, Feature::windowed).word, "0");
-    EXPECT_EQ(spelled(traits, Feature::bex), "-deh");
     EXPECT_EQ(spelled(traits, Feature::cheats), "+sv_cheats");
     EXPECT_EQ(spelled(traits, Feature::alwaysApplyDmflags), "+alwaysapplydmflags");
     EXPECT_EQ(spelled(traits, Feature::stdoutSwitch), "-stdout");
@@ -353,7 +351,6 @@ TEST(DialectOf, ThePrboomLineOnlyJoinsAndPatchesBexThroughDeh) {
 
         EXPECT_EQ(traits.netgame, Netgames::prboom) << file;
         EXPECT_EQ(traits.complevel, Complevels::prboom) << file;
-        EXPECT_EQ(spelled(traits, Feature::bex), "-deh") << file;
         EXPECT_FALSE(traits.has(Feature::exec)) << file;
     }
 }
@@ -386,7 +383,6 @@ TEST(DialectOf, HelionWritesALevelstatAndRecordsToTheExactPath) {
 TEST(DialectOf, EternityHasNoNetgame) {
     EXPECT_EQ(named("eternity").netgame, Netgames::none);
     EXPECT_EQ(spelled(named("eternity"), Feature::deh), "-deh");
-    EXPECT_EQ(spelled(named("eternity"), Feature::bex), "-deh");
 }
 
 TEST(DialectOf, ThePlainDosReleasesTakeNoIwadNoPatchAndNoSaveFolder) {
@@ -405,7 +401,6 @@ TEST(DialectOf, DoomLegacyPatchesThroughDehacked) {
         const Dialect::Traits traits = named(file);
 
         EXPECT_EQ(spelled(traits, Feature::deh), "-dehacked") << file;
-        EXPECT_EQ(spelled(traits, Feature::bex), "-dehacked") << file;
         EXPECT_FALSE(traits.has(Feature::iwad)) << file;
     }
 }
@@ -1170,7 +1165,7 @@ TEST(DialectVersions, DsdaDoomAndNyanDoomPickedByHandHaveTheirOwnRangesOnAnyName
 
     engine.port = Port::Port::nyan;
 
-    EXPECT_EQ(Dialect::versions(engine).size(), 6U);
+    EXPECT_EQ(Dialect::versions(engine).size(), 7U);
 
     engine.file = "/games/mystery-engine";
     engine.port = Port::Port::helion;
@@ -1485,14 +1480,14 @@ TEST(DialectVersionMap, AReleaseBetweenRowsFallsInTheRowBelowIt) {
     EXPECT_EQ(rowFor("gzdoom", "4.10.0"), "4.9.0");
     EXPECT_EQ(rowFor("gzdoom", "4.8.2"), "4.8.0");
     EXPECT_EQ(rowFor("gzdoom", "4.7.1"), "4.4.0");
-    EXPECT_EQ(rowFor("woof", "14.5.0"), "10.2.0");
+    EXPECT_EQ(rowFor("woof", "14.5.0"), "14.0.0");
     EXPECT_EQ(rowFor("woof", "8.0.0"), "7.0.0");
     EXPECT_EQ(rowFor("woof", "6.3.1"), "6.1.0");
     EXPECT_EQ(rowFor("nugget-doom", "1.2.0"), "1.0.0");
     EXPECT_EQ(rowFor("prboom-plus", "2.5.0.2"), "2.4.8.2");
     EXPECT_EQ(rowFor("nugget-doom", "5.1.0"), "4.0.0");
     EXPECT_EQ(rowFor("nugget-doom", "1.9.1"), "1.9.0");
-    EXPECT_EQ(rowFor("cherry-doom", "2.0.0"), "1.0.0");
+    EXPECT_EQ(rowFor("cherry-doom", "2.0.0"), "2.0.0");
     EXPECT_EQ(rowFor("vkdoom", "1.0"), "0.9");
 }
 
@@ -2148,7 +2143,6 @@ TEST(DialectVersions, EveryRangeOfGzdoomSpeaksItsRelease) {
         EXPECT_EQ(traits.features & ~GZDOOM_VERSIONED, latest.features & ~GZDOOM_VERSIONED) << want.first;
         EXPECT_TRUE(traits.has(Feature::stdoutSwitch)) << want.first;
         EXPECT_TRUE(traits.has(Feature::portableIni)) << want.first;
-        EXPECT_EQ(spelled(traits, Feature::bex), "-deh") << want.first;
         EXPECT_EQ(traits.line, latest.line) << want.first;
         EXPECT_EQ(traits.port, latest.port) << want.first;
         EXPECT_EQ(traits.saveExt, latest.saveExt) << want.first;
@@ -2340,32 +2334,37 @@ TEST(DialectVersions, WoofNuggetAndCherryListTheirRangesNewestFirst) {
 
     EXPECT_EQ(firsts(woof),
               (std::vector<std::string_view>{
-                      "16.0.0", "15.0.0", "10.2.0", "10.0.0", "9.0.0", "8.1.0", "7.0.0", "6.1.0"}));
+                      "16.0.0", "15.0.0", "14.0.0", "10.2.0", "10.1.0", "10.0.0", "9.0.0", "8.1.0", "7.0.0", "6.1.0"}));
     EXPECT_EQ(labels(woof),
               (std::vector<std::string_view>{"16.0.0 and later",
                                              "15.0.0 to 15.3.0",
-                                             "10.2.0 to 14.5.0",
-                                             "10.0.0 to 10.1.0",
+                                             "14.0.0 to 14.5.0",
+                                             "10.2.0 to 12.0.2",
+                                             "10.1.0",
+                                             "10.0.0 to 10.0.3",
                                              "9.0.0",
                                              "8.1.0",
                                              "7.0.0 to 8.0.0",
                                              "6.1.0 to 6.3.1"}));
 
     EXPECT_EQ(firsts(nugget),
-              (std::vector<std::string_view>{"6.0.0", "4.0.0", "1.10.0", "1.9.0", "1.8.0", "1.6.1", "1.3.0", "1.0.0"}));
+              (std::vector<std::string_view>{
+                      "6.0.0", "4.0.0", "3.0.0", "1.10.0", "1.9.0", "1.8.0", "1.6.1", "1.3.0", "1.0.0"}));
     EXPECT_EQ(labels(nugget),
               (std::vector<std::string_view>{"6.0.0 and later",
                                              "4.0.0 to 5.1.0",
-                                             "1.10.0 to 3.3.0",
+                                             "3.0.0 to 3.3.0",
+                                             "1.10.0 to 2.3.1",
                                              "1.9.0 to 1.9.1",
                                              "1.8.0",
                                              "1.6.1 to 1.7.0",
                                              "1.3.0 to 1.6.0",
                                              "1.0.0 to 1.2.0"}));
 
-    EXPECT_EQ(firsts(cherry), (std::vector<std::string_view>{"2.1.0", "1.0.0"}));
+    EXPECT_EQ(firsts(cherry), (std::vector<std::string_view>{"2.1.0", "2.0.0", "1.0.0"}));
     EXPECT_EQ(cherry[0].label, "2.1.0 and later");
-    EXPECT_EQ(cherry[1].label, "1.0.0 to 2.0.0");
+    EXPECT_EQ(cherry[1].label, "2.0.0");
+    EXPECT_EQ(cherry[2].label, "1.0.0 to 1.0.1");
 
     for (const char *file : {"woof", "nugget-doom", "cherry-doom"}) {
         EXPECT_TRUE(Dialect::needsVersion(release("", file))) << file;
@@ -2377,15 +2376,15 @@ TEST(DialectVersions, WoofNuggetAndCherryPickedByHandHaveTheirOwnRanges) {
 
     engine.port = Port::Port::woof;
 
-    EXPECT_EQ(Dialect::versions(engine).size(), 8U);
+    EXPECT_EQ(Dialect::versions(engine).size(), 10U);
 
     engine.port = Port::Port::nugget;
 
-    EXPECT_EQ(Dialect::versions(engine).size(), 8U);
+    EXPECT_EQ(Dialect::versions(engine).size(), 9U);
 
     engine.port = Port::Port::cherry;
 
-    EXPECT_EQ(Dialect::versions(engine).size(), 2U);
+    EXPECT_EQ(Dialect::versions(engine).size(), 3U);
 }
 
 namespace {
@@ -2423,7 +2422,9 @@ constexpr Dialect::Features WOOF_8_1 = WOOF_7 | Feature::noAutoload;
 constexpr std::array WOOF_EXPECTED = std::to_array<WoofExpected>({
         {"16.0.0", WOOF_16, Complevels::woof, "autosave.dsg", 77, Netgames::chocolate},
         {"15.0.0", WOOF_15, Complevels::woofToMbf21, "autosave.dsg", 77, Netgames::chocolate},
+        {"14.0.0", WOOF_15, Complevels::woofToMbf21, "", ANY_SLOT, Netgames::chocolate},
         {"10.2.0", WOOF_15, Complevels::woofToMbf21, "", ANY_SLOT, Netgames::chocolate},
+        {"10.1.0", WOOF_10, Complevels::woofToMbf21, "", ANY_SLOT, Netgames::chocolate},
         {"10.0.0", WOOF_10, Complevels::woofToMbf21, "", ANY_SLOT, Netgames::chocolate},
         {"9.0.0", WOOF_9, Complevels::woofToMbf21, "", ANY_SLOT, Netgames::chocolate},
         {"8.1.0", WOOF_8_1, Complevels::woofToMbf21, "", ANY_SLOT, Netgames::none},
@@ -2434,6 +2435,7 @@ constexpr std::array WOOF_EXPECTED = std::to_array<WoofExpected>({
 constexpr std::array NUGGET_EXPECTED = std::to_array<WoofExpected>({
         {"6.0.0", WOOF_16, Complevels::woof, "autosave.dsg", 77, Netgames::chocolate},
         {"4.0.0", WOOF_15, Complevels::woofToMbf21, "autosave.dsg", 77, Netgames::chocolate},
+        {"3.0.0", WOOF_15, Complevels::woofToMbf21, "", ANY_SLOT, Netgames::chocolate},
         {"1.10.0", WOOF_15, Complevels::woofToMbf21, "", ANY_SLOT, Netgames::chocolate},
         {"1.9.0", WOOF_10, Complevels::woofToMbf21, "", ANY_SLOT, Netgames::chocolate},
         {"1.8.0", WOOF_9, Complevels::woofToMbf21, "", ANY_SLOT, Netgames::chocolate},
@@ -2444,6 +2446,7 @@ constexpr std::array NUGGET_EXPECTED = std::to_array<WoofExpected>({
 
 constexpr std::array CHERRY_EXPECTED = std::to_array<WoofExpected>({
         {"2.1.0", WOOF_15, Complevels::woofToMbf21, "autosave.dsg", 77, Netgames::chocolate},
+        {"2.0.0", WOOF_15, Complevels::woofToMbf21, "", ANY_SLOT, Netgames::chocolate},
         {"1.0.0", WOOF_15, Complevels::woofToMbf21, "", ANY_SLOT, Netgames::chocolate},
 });
 
@@ -2537,10 +2540,12 @@ TEST(DialectVersions, DsdaDoomAlwaysKeepsItsHomeDotFolderBefore0_28_0) {
 TEST(DialectVersions, NyanDoomListsItsRangesNewestFirst) {
     const std::span<const Dialect::VersionRange> ranges = Dialect::versions(release("", "nyan-doom"));
 
-    EXPECT_EQ(firsts(ranges), (std::vector<std::string_view>{"1.6.1", "1.2.1", "1.1.8", "1.1.5", "1.1.1", "1.1.0"}));
+    EXPECT_EQ(firsts(ranges),
+              (std::vector<std::string_view>{"1.6.1", "1.4.2", "1.2.1", "1.1.8", "1.1.5", "1.1.1", "1.1.0"}));
     EXPECT_EQ(labels(ranges),
               (std::vector<std::string_view>{"1.6.1 and later",
-                                             "1.2.1 to 1.6.0",
+                                             "1.4.2 to 1.6.0",
+                                             "1.2.1 to 1.4.1",
                                              "1.1.8 to 1.2.0",
                                              "1.1.5 to 1.1.7",
                                              "1.1.1 to 1.1.4",
@@ -2566,6 +2571,7 @@ constexpr Dialect::Features HAS_NYAN_1_1_1 = HAS_NYAN_1_1_8 | Feature::homeDotFo
 
 constexpr std::array NYAN_EXPECTED = std::to_array<NyanExpected>({
         {"1.6.1", Feature::loadgame | Feature::limitRemoving},
+        {"1.4.2", Feature::limitRemoving},
         {"1.2.1", Feature::limitRemoving},
         {"1.1.8", HAS_NYAN_1_1_8},
         {"1.1.5", HAS_NYAN_1_1_1 | Feature::continuesWithSkill},
@@ -2740,12 +2746,15 @@ TEST(DialectVersions, EternityListsItsRangesNewestFirst) {
     const std::span<const Dialect::VersionRange> ranges = Dialect::versions(release("", "eternity"));
 
     EXPECT_EQ(firsts(ranges),
-              (std::vector<std::string_view>{"4.02.00", "4.01.00", "3.40.46", "3.40.25", "3.40.10", "3.40.00"}));
+              (std::vector<std::string_view>{
+                      "4.02.00", "4.01.00", "3.42.02", "3.40.46", "3.40.30", "3.40.25", "3.40.10", "3.40.00"}));
     EXPECT_EQ(labels(ranges),
               (std::vector<std::string_view>{"4.02.00 and later",
                                              "4.01.00",
-                                             "3.40.46 to 4.00.00",
-                                             "3.40.25 to 3.40.37",
+                                             "3.42.02 to 4.00.00",
+                                             "3.40.46",
+                                             "3.40.30 to 3.40.37",
+                                             "3.40.25",
                                              "3.40.10 to 3.40.20",
                                              "3.40.00"}));
     EXPECT_TRUE(Dialect::needsVersion(release("", "eternity")));
@@ -2772,7 +2781,9 @@ constexpr Dialect::Features HAS_ETERNITY_3_40_46 = ETERNITY_FOLDERS | ETERNITY_D
 constexpr std::array ETERNITY_EXPECTED = std::to_array<EternityExpected>({
         {"4.02.00", ETERNITY_FOLDERS | Feature::vanillaMode | Feature::map | Feature::continues},
         {"4.01.00", HAS_ETERNITY_3_40_46 | Feature::map | Feature::continues},
+        {"3.42.02", HAS_ETERNITY_3_40_46},
         {"3.40.46", HAS_ETERNITY_3_40_46},
+        {"3.40.30", ETERNITY_DISPLAY | Feature::vanillaMode | Feature::userFolder},
         {"3.40.25", ETERNITY_DISPLAY | Feature::vanillaMode | Feature::userFolder},
         {"3.40.10", ETERNITY_DISPLAY | Feature::vanillaMode},
         {"3.40.00", ETERNITY_DISPLAY},
@@ -2921,19 +2932,18 @@ namespace {
 // The features in which the Heretic, Hexen and Strife builds differ from each other or from the Doom build.
 constexpr Dialect::Features OTHER_GAME_VERSIONED =
         Feature::fast | Feature::turbo | Feature::deathmatch | Feature::altDeathmatch | Feature::alwaysDeathmatch
-        | Feature::noCheats | Feature::deh | Feature::bex | Feature::warp | Feature::pistolStart | Feature::levelstat
+        | Feature::noCheats | Feature::deh | Feature::warp | Feature::pistolStart | Feature::levelstat
         | Feature::coopSpawns | Feature::doubleAmmo | Feature::flipWeapons | Feature::flipLevels | Feature::deathmatch3
         | Feature::noAutoload | Feature::saveFolder | Feature::homeDotFolder | Feature::longtics
         | Feature::freedoomFolders | Feature::pwadExpansions | Feature::recordingStopsExpansions | Feature::complevel
         | Feature::strictPatchHeader;
 
 constexpr Dialect::Features ALL_OTHER_GAMES = Feature::noAutoload | Feature::saveFolder | Feature::longtics;
-constexpr Dialect::Features HERETIC_READS =
-        ALL_OTHER_GAMES | Feature::deathmatch | Feature::deh | Feature::bex | Feature::warp;
+constexpr Dialect::Features HERETIC_READS = ALL_OTHER_GAMES | Feature::deathmatch | Feature::deh | Feature::warp;
 constexpr Dialect::Features HEXEN_READS = ALL_OTHER_GAMES | Feature::deathmatch | Feature::warp;
 constexpr Dialect::Features STRIFE_READS = ALL_OTHER_GAMES | Feature::fast | Feature::turbo | Feature::deathmatch
                                            | Feature::altDeathmatch | Feature::alwaysDeathmatch | Feature::noCheats
-                                           | Feature::deh | Feature::bex | Feature::warp;
+                                           | Feature::deh | Feature::warp;
 
 struct OtherGame {
     const char *file;
@@ -3276,13 +3286,12 @@ TEST(DialectOtherGames, EachBreakFallsBetweenTheReleasesEitherSide) {
 
 // Each era is chained from the one above it, so a slip anywhere in the chain shows in the oldest row.
 TEST(DialectOtherGames, TheOldestRowReadsWhatTheFirstReleaseRead) {
-    constexpr Dialect::Features HERETIC = Feature::deathmatch | Feature::deh | Feature::bex | Feature::warp
-                                          | Feature::homeDotFolder | Feature::strictPatchHeader;
+    constexpr Dialect::Features HERETIC =
+            Feature::deathmatch | Feature::deh | Feature::warp | Feature::homeDotFolder | Feature::strictPatchHeader;
     constexpr Dialect::Features HEXEN = Feature::deathmatch | Feature::warp | Feature::homeDotFolder;
     constexpr Dialect::Features STRIFE = Feature::fast | Feature::turbo | Feature::deathmatch | Feature::altDeathmatch
-                                         | Feature::alwaysDeathmatch | Feature::noCheats | Feature::deh | Feature::bex
-                                         | Feature::warp | Feature::longtics | Feature::homeDotFolder
-                                         | Feature::strictPatchHeader;
+                                         | Feature::alwaysDeathmatch | Feature::noCheats | Feature::deh | Feature::warp
+                                         | Feature::longtics | Feature::homeDotFolder | Feature::strictPatchHeader;
 
     const std::vector<std::pair<const char *, Dialect::Features>> oldest = {
             {"chocolate-heretic", HERETIC},
@@ -3931,10 +3940,10 @@ TEST(DialectPorts, OnlyTheWholeNamePrboomOrGlboomRunsTheOriginal) {
 TEST(DialectVersions, ZdoomListsItsRangesNewestFirst) {
     const std::span<const Dialect::VersionRange> ranges = Dialect::versions(release("", "zdoom"));
 
-    EXPECT_EQ(firsts(ranges), (std::vector<std::string_view>{"2.8.0", "2.7.0", "2.6.0", "2.5.0"}));
+    EXPECT_EQ(firsts(ranges), (std::vector<std::string_view>{"2.8.0", "2.7.0", "2.6.0", "2.4.0", "2.3.1"}));
     EXPECT_EQ(labels(ranges),
               (std::vector<std::string_view>{
-                      "2.8.0 and later", "2.7.0 to 2.7.1", "2.6.0 to 2.6.1", "2.5.0 and earlier"}));
+                      "2.8.0 and later", "2.7.0 to 2.7.1", "2.6.0 to 2.6.1", "2.4.0 to 2.5.0", "2.3.1 and earlier"}));
     EXPECT_TRUE(Dialect::needsVersion(release("", "zdoom")));
 }
 
@@ -3957,7 +3966,8 @@ constexpr std::array ZDOOM_EXPECTED = std::to_array<ZdoomExpected>({
         {"2.8.0", Feature::compatflags2, PortLine::zdoom28},
         {"2.7.0", Feature::programFolderOnly | Feature::compatflags2, PortLine::zdoom26},
         {"2.6.0", ZDOOM_VERSIONED, PortLine::zdoom26},
-        {"2.5.0", Feature::programFolderOnly | Feature::homeDotFolder, PortLine::zdoom25},
+        {"2.4.0", Feature::programFolderOnly | Feature::homeDotFolder, PortLine::zdoom25},
+        {"2.3.1", Feature::programFolderOnly | Feature::homeDotFolder, PortLine::zdoom25},
 });
 
 }
@@ -4064,8 +4074,8 @@ TEST(DialectVersionMap, AZdoomFileVersionFallsInItsRange) {
     EXPECT_EQ(rowFor("zdoom", "2.7.0 (r4281)"), "2.7.0");
     EXPECT_EQ(rowFor("zdoom", "2.6.1 (r3439)"), "2.6.0");
     EXPECT_EQ(rowFor("zdoom", "2.6.0"), "2.6.0");
-    EXPECT_EQ(rowFor("zdoom", "2.5.0 (r2768)"), "2.5.0");
-    EXPECT_EQ(rowFor("zdoom", "2.4.1"), "2.5.0");
+    EXPECT_EQ(rowFor("zdoom", "2.5.0 (r2768)"), "2.4.0");
+    EXPECT_EQ(rowFor("zdoom", "2.4.1"), "2.4.0");
 }
 
 TEST(DialectVersions, ZandronumTakesTheColorsetCvarFrom3_1) {
@@ -4109,4 +4119,61 @@ TEST(DialectVersions, ZandronumReleasesReadTheFlagTableOfTheirLine) {
     EXPECT_EQ(Dialect::of(release("3.1", "zandronum")).line, PortLine::zandronum31);
     EXPECT_EQ(Dialect::of(release("3.0.1", "zandronum")).line, PortLine::zandronum30);
     EXPECT_EQ(Dialect::of(release("3.0", "zandronum")).line, PortLine::zandronum30);
+}
+
+// What each port loads, and where a release changes it.
+TEST(DialectAddons, EachPortAndReleaseLoadsItsOwnTypes) {
+    using enum Addons::Type;
+
+    struct Want {
+        const char *port;
+        const char *version;
+        Addons::Type takes;
+        Addons::Type refuses;
+    };
+
+    constexpr Addons::Type ARCHIVES = Addons::ZIPS | sevenZip;
+
+    for (const Want &want : std::to_array<Want>({
+                 {"gzdoom", "", Addons::CONTENT | dehacked | demo | config, hhe | seh},
+                 {"uzdoom", "", Addons::CONTENT | dehacked | demo | config, hhe | seh},
+                 {"zandronum", "", Addons::CONTENT | dehacked | demo | config, hhe | seh},
+                 {"zdoom", "2.4.1", Addons::CONTENT, hhe | seh},
+                 {"zdoom", "2.3.1", Addons::WADS | Addons::ZIPS, folder | sevenZip},
+                 {"skulltag", "0.98d", sevenZip, folder},
+                 {"skulltag", "0.97d", Addons::ZIPS, folder | sevenZip},
+                 {"helion", "", Addons::WADS | Addons::ZIPS | folder | dehacked, sevenZip | config},
+                 {"chocolate-doom", "", Addons::WADS | dehacked | demo, ARCHIVES | folder | hhe | seh | config},
+                 {"crispy-heretic", "", Addons::WADS | hhe | demo, ARCHIVES | folder | dehacked | seh},
+                 {"chocolate-hexen", "", Addons::WADS | demo, ARCHIVES | folder | Addons::PATCHES},
+                 {"crispy-strife", "", Addons::WADS | seh | demo, ARCHIVES | folder | dehacked | hhe},
+                 {"prboom-plus", "", wad | dehacked | demo, otherWad | ARCHIVES | folder | config},
+                 {"dsda-doom", "", wad | zip | dehacked | demo, pk3 | otherZip | sevenZip | folder | hhe},
+                 {"dsda-doom", "0.25.6", wad | dehacked, ARCHIVES | folder},
+                 {"nyan-doom", "", zip | hhe, pk3 | folder | seh},
+                 {"nyan-doom", "1.4.1", zip, hhe},
+                 {"woof", "", wad | Addons::ZIPS | folder | dehacked, sevenZip | config},
+                 {"woof", "14.0.0", zip | pk3, otherZip | folder},
+                 {"woof", "12.0.2", zip, pk3 | folder},
+                 {"woof", "10.0.0", wad | dehacked, ARCHIVES | folder},
+                 {"nugget-doom", "3.3.0", zip | pk3, folder},
+                 {"cherry-doom", "1.0.1", zip, pk3 | folder},
+                 {"eternity", "", Addons::WADS | Addons::ZIPS | folder | dehacked, sevenZip | config},
+                 {"eternity", "3.40.46", Addons::ZIPS, folder},
+                 {"eternity", "3.40.25", wad | dehacked, ARCHIVES | folder},
+                 {"mystery-engine", "", Addons::EVERY, none},
+         })) {
+        const Dialect::Traits traits = Dialect::of(release(want.version, want.port));
+
+        EXPECT_EQ(traits.addons & want.takes, want.takes) << want.port << ' ' << want.version;
+        EXPECT_EQ(traits.addons & want.refuses, none) << want.port << ' ' << want.version;
+    }
+}
+
+// The switches an add-on goes to come from the same types.
+TEST(DialectAddons, TheSwitchesFollowTheTypes) {
+    EXPECT_TRUE(named("gzdoom").has(Feature::exec));
+    EXPECT_FALSE(named("woof").has(Feature::exec));
+    EXPECT_FALSE(named("chocolate-hexen").has(Feature::deh));
+    EXPECT_TRUE(named("chocolate-heretic").has(Feature::deh));
 }
