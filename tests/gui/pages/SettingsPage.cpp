@@ -47,7 +47,6 @@ constexpr const char *AT_ONCE =
 constexpr const char *GROUP_LIBRARY = "Sort profiles and games into groups";
 constexpr const char *GROUP_ADDONS = "Sort the add-ons of a profile into groups";
 constexpr const char *FILE_BROWSER = "Lists the add-on files of a folder under the add-ons of a profile";
-constexpr const char *WIDE = "Pages use the full width of the window";
 constexpr const char *PER_PROFILE = "Each profile keeps the source port's settings";
 constexpr const char *PORTABLE = "Keeps the config, profile folders";
 constexpr const char *PENDING = "Takes effect the next time ZDL4 starts";
@@ -311,18 +310,21 @@ TEST_F(SettingsPageTest, TheFileBrowserSwitchShowsTheFolderBesideIt) {
     EXPECT_EQ(config().general.fileBrowserFolder, "/maps");
 }
 
-TEST_F(SettingsPageTest, FlippingWideModeWidensThePage) {
+TEST_F(SettingsPageTest, TheWideLayoutWidensThePage) {
     open(paging::world(1));
     canvas().resize(1920, 1080);
     rig().turn();
 
+    ttk::MultistateSwitch *layout = paging::all<ttk::MultistateSwitch>(&page()).back();
+
+    EXPECT_EQ(layout->current(), 0);
     EXPECT_DOUBLE_EQ(page().box().w, 1180.0);
 
-    flip(WIDE);
+    layout->key(ttk::Key{.code = ttk::Code::Right});
     rig().turn();
 
     EXPECT_TRUE(config().general.wideMode);
-    EXPECT_TRUE(toggle(WIDE)->checked);
+    EXPECT_EQ(layout->current(), 1);
     EXPECT_GT(page().box().w, 1800.0);
 }
 
@@ -379,7 +381,7 @@ TEST_F(SettingsPageTest, TheStartViewSwitchShowsTheSetting) {
 
     const std::vector<ttk::MultistateSwitch *> switches = paging::all<ttk::MultistateSwitch>(&page());
 
-    ASSERT_EQ(switches.size(), 1U);
+    ASSERT_EQ(switches.size(), 2U);
     EXPECT_EQ(switches.front()->current(), static_cast<int>(StartView::Games));
 }
 

@@ -15,6 +15,10 @@
  * along with this program. If not, see <http://www.gnu.org/licenses/>.
  */
 
+#include <functional>
+#include <memory>
+#include <utility>
+
 #include "ttk/toolkit/controls/Button.h"
 #include "ttk/toolkit/controls/Fact.h"
 #include "ttk/toolkit/controls/Field.h"
@@ -213,32 +217,32 @@ SettingsPage::SettingsPage(Reach *reach) : _reach(reach), _mark(Mark::of(128)) {
 
     inside->append(std::make_unique<Rule>());
 
-    Box *window = inside->append(std::make_unique<Pair>(560.0));
+    const auto choice = [inside](const char *caption, std::function<void(int)> picked) {
+        Box *row = inside->append(Box::row());
 
-    window->spacing(Theme::gutter)->cross(Box::Place::Centre);
+        row->spacing(12.0)->cross(Box::Place::Centre);
+        row->fixedHeight = Theme::control;
 
-    _wideMode = window->append(std::make_unique<Toggle>(
-            "Wide mode", [this](const bool on) { _reach->config.settings().setWideMode(on); }));
+        row->append(std::make_unique<Label>(caption))->font(400, Theme::fontBody)->tone(&Theme::Palette::text);
+        row->append(std::make_unique<Spacer>());
 
-    _wideMode->hint = "Pages use the full width of the window";
+        return row->append(std::make_unique<MultistateSwitch>(std::move(picked)));
+    };
 
-    Box *opens = window->append(Box::row());
-
-    opens->spacing(12.0)->cross(Box::Place::Centre);
-    opens->fixedHeight = Theme::control;
-
-    opens->append(std::make_unique<Label>("Open the library on"))
-            ->font(400, Theme::fontBody)
-            ->tone(&Theme::Palette::text);
-
-    opens->append(std::make_unique<Spacer>());
-
-    _startView = opens->append(std::make_unique<MultistateSwitch>(
-            [this](const int value) { _reach->config.settings().setStartView(static_cast<StartView>(value)); }));
+    _startView = choice("Default library page", [this](const int value) {
+        _reach->config.settings().setStartView(static_cast<StartView>(value));
+    });
 
     _startView->set_options({
             {.value = static_cast<int>(StartView::Profiles), .label = "Profiles"},
             {.value = static_cast<int>(StartView::Games), .label = "Games"},
+    });
+
+    _layout = choice("Layout", [this](const int value) { _reach->config.settings().setWideMode(value != 0); });
+
+    _layout->set_options({
+            {.value = 0, .label = "Compact"},
+            {.value = 1, .label = "Wide"},
     });
 
     // --- Configuration ---
@@ -459,12 +463,11 @@ void SettingsPage::sync() {
         _fileBrowserFolder->set_text(cfg.fileBrowserFolder);
     }
 
-    _wideMode->set_checked(cfg.wideMode);
-
     _portable->set_checked(cfg.portableWanted);
     _pending->set_visible(cfg.portableWanted != cfg.portableRunning);
 
     _startView->set_current(static_cast<int>(cfg.startView));
+    _layout->set_current(cfg.wideMode ? 1 : 0);
 
     _configFile->set_value(cfg.path);
     _dataDirectory->set_value(cfg.dataDirectory);

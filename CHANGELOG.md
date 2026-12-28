@@ -11,11 +11,11 @@
 - Passwords can be set for joining a Zandronum or Skulltag server
 - UZDoom 5.0.0 and later can host and join with a password, and a host can let in players whose files differ
 - Multiplayer passwords are kept as plain text and show in the command line
-- Wide mode in Settings lets pages use the full width of the window (#20)
+- The Wide layout in Settings lets pages use the full width of the window (#20)
 
 ### Changed
 
-- The game type of a hosted game is picked from a list
+- The game type of a hosted game is now a dropdown
 - Hosting shows and passes only the limits the game type uses, so co-op no longer offers a frag limit
 - Duplicate tics stop at the highest number the port takes
 - The port no longer gets add-ons it cannot load. They stay in the profile, marked unsupported, and load again when you go back to a port that takes them
