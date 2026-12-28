@@ -57,6 +57,18 @@ add_library(qzdl_core STATIC
         launch/PortLine.h
         launch/PortSaves.cpp
         launch/PortSaves.h
+        launch/saves/Boom.cpp
+        launch/saves/Chocolate.cpp
+        launch/saves/Dsda.cpp
+        launch/saves/Eternity.cpp
+        launch/saves/Folders.cpp
+        launch/saves/Helion.cpp
+        launch/saves/Lumps.h
+        launch/saves/SavedGame.cpp
+        launch/saves/Saves.h
+        launch/saves/Woof.cpp
+        launch/saves/Zdoom.cpp
+        launch/saves/ZdoomWindows.h
         launch/Shortcut.h
         launch/Storage.cpp
         launch/Storage.h
