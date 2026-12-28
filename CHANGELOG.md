@@ -6,6 +6,7 @@
 
 - The file browser and the Add files dialog gray out files the source port cannot load and mark them unsupported. A drop leaves such files out and says so
 - Folders can be picked as add-ons only on ports that load folders
+- Basic Odamex support, the Flatpak included. A profile can join a server by address
 - Every Zandronum and Skulltag game mode can be hosted, with instagib and buckshot and the limit on points, wins, duels, waves or lives that the mode uses
 - A Zandronum or Skulltag server can get a name, passwords to connect and to play, a separate limit on players, and switches for the server list, the local network and UPnP
 - Passwords can be set for joining a Zandronum or Skulltag server

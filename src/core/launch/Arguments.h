@@ -42,7 +42,7 @@ enum class Access : std::uint8_t {
     // The port reads the path, a file or a folder.
     reads,
 
-    // The port writes in the folder.
+    // The port writes the path, a file or a folder.
     writes,
 };
 

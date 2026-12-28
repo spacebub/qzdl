@@ -54,7 +54,7 @@ inline constexpr Dialect::Features SERVER_LEAVES_OUT =
         Dialect::Feature::loadgame | Dialect::Feature::savegame | Dialect::Feature::replays | Dialect::Feature::record
         | Dialect::Feature::playdemo | Dialect::Feature::timedemo | Dialect::Feature::player;
 
-// A client handed a map or a skill starts a game of its own while it connects.
+// What a clientStartsMap port goes without when it joins.
 inline constexpr Dialect::Features CLIENT_LEAVES_OUT =
         Dialect::Feature::warp | Dialect::Feature::map | Dialect::Feature::skill;
 
@@ -71,7 +71,7 @@ inline constexpr Dialect::Features CLIENT_LEAVES_OUT =
 // Whether the launch hosts on a port that starts a server, which plays no game itself.
 [[nodiscard]] bool hostsServer(const Profile &profile, const Dialect::Traits &traits);
 
-// What the launch leaves out on a port that hosts a server, as the server or as a client of one. Empty otherwise.
+// What the launch leaves out as a server, and as a client on a clientStartsMap port. Empty otherwise.
 [[nodiscard]] Dialect::Features leftOut(const Profile &profile, const Dialect::Traits &traits);
 
 // The traits without what the launch leaves out and what the hosted game type does not read.

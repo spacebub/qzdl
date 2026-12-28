@@ -47,6 +47,7 @@ enum class Dialect : std::uint8_t {
     chocolate,
     eternity,
     helion,
+    odamex,
     boom,
     legacy,
     doom,
@@ -130,7 +131,7 @@ enum class PatchHeader : std::uint8_t {
     sehacked,
 };
 
-// zdoom waits for a player count, chocolate hosts its own lobby, prboom only joins a prboom-server.
+// zdoom waits for a player count, chocolate hosts its own lobby, prboom only joins the server program beside it.
 enum class Netgames : std::uint8_t {
     none,
     zdoom,

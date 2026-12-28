@@ -73,6 +73,7 @@ TEST(FlatpakExport, OnlyAWholeAppIdFromFlathubRunsAKnownExecutable) {
     EXPECT_EQ(Flatpak::executable("org.zdoom.UZDoom"), "uzdoom");
     EXPECT_EQ(Flatpak::executable("org.chocolate_doom.ChocolateDoom"), "chocolate-doom");
     EXPECT_EQ(Flatpak::executable("com.zandronum.Zandronum"), "zandronum");
+    EXPECT_EQ(Flatpak::executable("net.odamex.Odamex"), "odamex");
     EXPECT_EQ(Flatpak::executable("io.github.fabiangreffrath.Doom.Heretic"), "");
     EXPECT_EQ(Flatpak::executable("Doom"), "");
 }

@@ -45,6 +45,7 @@ constexpr std::array FLATPAKS = {
         App{.id = "org.chocolate_doom.ChocolateDoom", .command = "chocolate-doom", .refused = ""},
         App{.id = "io.github.fabiangreffrath.Doom", .command = "crispy-doom", .refused = ""},
         App{.id = "com.zandronum.Zandronum", .command = "zandronum", .refused = ""},
+        App{.id = "net.odamex.Odamex", .command = "odamex", .refused = ""},
         App{
                 .id = "org.zdoom.GZDoom",
                 .command = "",

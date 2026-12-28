@@ -36,6 +36,8 @@ enum class Port : std::uint8_t {
     // Any other name with zdoom in it, such as LZDoom or QZDoom. It speaks GZDoom.
     zdoomFork,
 
+    odamex,
+
     crispyHeretic,
     crispyHexen,
     crispyStrife,

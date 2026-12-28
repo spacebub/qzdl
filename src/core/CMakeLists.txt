@@ -41,6 +41,7 @@ add_library(qzdl_core STATIC
         launch/dialects/Classic.cpp
         launch/dialects/Dialects.h
         launch/dialects/Helion.cpp
+        launch/dialects/Odamex.cpp
         launch/dialects/Woof.cpp
         launch/dialects/Zdoom.cpp
         launch/Dos.cpp

@@ -804,7 +804,8 @@ TEST(DialectPicks, TheListShowsEachLeadThenTheOtherPortsOfItsDialect) {
                                              "Chocolate Doom",
                                              "Crispy Doom",
                                              "Eternity Engine",
-                                             "Helion"}));
+                                             "Helion",
+                                             "Odamex"}));
     EXPECT_EQ(dos, (std::vector<std::string_view>{"Boom", "MBF", "Doom Legacy", "Vanilla Doom"}));
 }
 

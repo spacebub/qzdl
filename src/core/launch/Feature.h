@@ -74,6 +74,9 @@ enum class Feature : std::uint8_t {
     // Quits on a patch whose first line is none of the signatures Traits::patchHeader names.
     strictPatchHeader,
 
+    // Opens a patch for writing though it only reads it, so a Flatpak needs the file writable.
+    writesPatches,
+
     // Records and plays the demo of a profile. record follows from it.
     replays,
     playdemo,
@@ -190,6 +193,9 @@ enum class Feature : std::uint8_t {
 
     // Hosting starts a server that plays no game itself. The player count caps who may join.
     hostsServer,
+
+    // A client handed a map or a skill starts a game of its own while it connects.
+    clientStartsMap,
 
     // The game modes of Skulltag and Zandronum.
     survival,

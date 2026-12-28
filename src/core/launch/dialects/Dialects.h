@@ -381,6 +381,7 @@ extern const Traits CRISPY_HERETIC_TRAITS;
 extern const Traits CRISPY_HEXEN_TRAITS;
 extern const Traits CRISPY_STRIFE_TRAITS;
 extern const Traits HELION_TRAITS;
+extern const Traits ODAMEX_TRAITS;
 extern const Traits BOOM_TRAITS;
 extern const Traits MBF_TRAITS;
 extern const Traits LEGACY_TRAITS;

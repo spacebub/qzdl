@@ -215,6 +215,60 @@ TEST_F(ArgumentsOf, HelionIsHandedOnlySwitchesItKnows) {
     EXPECT_EQ(unknown(Arguments::of(config)), Strings{});
 }
 
+TEST_F(ArgumentsOf, OdamexIsHandedItsOwnSpellings) {
+    Config config = on("odamex");
+
+    config.general.profileConfigs = true;
+    profile(config).config = "alpha.cfg";
+    profile(config).skill = 3;
+    profile(config).monsters = 4;
+    profile(config).warp = "MAP07";
+    profile(config).display = Display::Fullscreen;
+    profile(config).complevel = 21;
+
+    for (const Dialect::Feature each : {
+                 Dialect::Feature::pistolStart,
+                 Dialect::Feature::coopSpawns,
+                 Dialect::Feature::cheats,
+                 Dialect::Feature::doubleAmmo,
+                 Dialect::Feature::nomusic,
+                 Dialect::Feature::nosfx,
+         }) {
+        profile(config).setOption(each, true);
+    }
+
+    files(config, {"/mods/a.wad", "/mods/b.pk3", "/mods/c.deh", "/mods/d.bex", "/mods/e.cfg"});
+
+    const Strings alone = Arguments::of(config);
+
+    for (const char *each : {"-config", "-skill", "-fast", "-respawn", "-pistolstart", "-coop-things", "-nomusic"}) {
+        EXPECT_TRUE(has(alone, each)) << each;
+    }
+
+    for (const char *each : {"-nosfx", "-savedir", "-complevel", "+vid_fullscreen", "/mods/b.pk3"}) {
+        EXPECT_FALSE(has(alone, each)) << each;
+    }
+
+    EXPECT_TRUE(contains(alone, {"+sv_allowcheats", "1"}));
+    EXPECT_TRUE(contains(alone, {"+sv_doubleammo", "1"}));
+    EXPECT_TRUE(contains(alone, {"-file", "/mods/a.wad"}));
+    EXPECT_TRUE(contains(alone, {"-deh", "/mods/c.deh"}));
+    EXPECT_TRUE(contains(alone, {"/mods/c.deh", "/mods/d.bex"}));
+    EXPECT_TRUE(contains(alone, {"+exec", "/mods/e.cfg"}));
+
+    profile(config).multiplayer.gameType = GameType::Coop;
+    profile(config).multiplayer.host = "10.0.0.9";
+    profile(config).multiplayer.port = "10667";
+
+    const Strings joined = Arguments::of(config);
+
+    EXPECT_TRUE(contains(joined, {"-connect", "10.0.0.9:10667"}));
+
+    for (const char *each : {"-warp", "+map", "-skill", "+sv_allowcheats", "+sv_doubleammo"}) {
+        EXPECT_FALSE(has(joined, each)) << each;
+    }
+}
+
 TEST_F(ArgumentsOf, TheOtherGamesAreHandedNoGameVersionAndNoDeathmatch3) {
     for (const char *file : {
                  "chocolate-heretic",

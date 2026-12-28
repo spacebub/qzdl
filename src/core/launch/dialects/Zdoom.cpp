@@ -125,9 +125,9 @@ constexpr Features ZANDRONUM_MODES = survival | invasion | duel | terminator | l
                                      | domination | instagib | buckshot | pointLimit | winLimit | duelLimit | waveLimit
                                      | lives | coopTimeLimit;
 
-constexpr Features ZANDRONUM_SERVER = hostsServer | maxPlayers | serverName | password | forcePassword | joinPassword
-                                      | forceJoinPassword | clientPassword | clientJoinPassword | unlisted | noBroadcast
-                                      | upnp;
+constexpr Features ZANDRONUM_SERVER = hostsServer | clientStartsMap | maxPlayers | serverName | password | forcePassword
+                                      | joinPassword | forceJoinPassword | clientPassword | clientJoinPassword
+                                      | unlisted | noBroadcast | upnp;
 
 // ZDoom 2.8 underneath, with flag words of its own and +team only once a client is in.
 constexpr Traits ZANDRONUM_TRAITS = defined({

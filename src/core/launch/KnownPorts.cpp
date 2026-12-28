@@ -149,6 +149,13 @@ constexpr std::array KNOWN = std::to_array<Known>({
                 .traits = &dialects::GZDOOM_TRAITS,
         },
         {
+                .port = Port::odamex,
+                .id = "odamex",
+                .name = "Odamex",
+                .words = {"odamex"},
+                .traits = &dialects::ODAMEX_TRAITS,
+        },
+        {
                 .port = Port::crispyHeretic,
                 .name = "Crispy Heretic",
                 .words = {"crispy-heretic"},

@@ -66,6 +66,7 @@ constexpr std::array LEADS = std::to_array<Lead>({
         {.dialect = Dialect::chocolate, .dos = false, .port = Port::Port::chocolate},
         {.dialect = Dialect::eternity, .dos = false, .port = Port::Port::eternity},
         {.dialect = Dialect::helion, .dos = false, .port = Port::Port::helion},
+        {.dialect = Dialect::odamex, .dos = false, .port = Port::Port::odamex},
         {.dialect = Dialect::boom, .dos = true, .port = Port::Port::boom},
         {.dialect = Dialect::legacy, .dos = true, .port = Port::Port::legacy},
         {.dialect = Dialect::doom, .dos = true, .port = Port::Port::doom},

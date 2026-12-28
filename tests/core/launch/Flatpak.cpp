@@ -877,6 +877,14 @@ TEST_F(FlatpakTest, ASaveLoadedByPathIsRead) {
             Arguments::withReached(config).reached, Storage::saveDirectory(config) / "save1.zds", Access::reads));
 }
 
+TEST_F(FlatpakTest, OnlyOdamexMayWriteThePatchesItIsHanded) {
+    launch::write(scratch / "mods" / "fix.deh", "Patch File for DeHackEd v3.0\n");
+    profile().files.push_back({.file = (scratch / "mods" / "fix.deh").string()});
+
+    EXPECT_TRUE(reaches(reachedBy("odamex"), scratch / "mods" / "fix.deh", Access::writes));
+    EXPECT_FALSE(reaches(reachedBy("zandronum"), scratch / "mods" / "fix.deh", Access::writes));
+}
+
 TEST_F(FlatpakTest, TheNetgameSaveAHostLoadsIsRead) {
     profile().multiplayer.gameType = GameType::Coop;
     profile().multiplayer.players = 2;

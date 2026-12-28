@@ -368,11 +368,11 @@ bool hostsServer(const Profile &profile, const Dialect::Traits &traits) {
 }
 
 Dialect::Features leftOut(const Profile &profile, const Dialect::Traits &traits) {
-    if (!traits.has(Feature::hostsServer) || !inPlay(profile, traits)) {
-        return {};
+    if (hostsServer(profile, traits)) {
+        return SERVER_LEAVES_OUT;
     }
 
-    return profile.multiplayer.players > 0 ? SERVER_LEAVES_OUT : CLIENT_LEAVES_OUT;
+    return traits.has(Feature::clientStartsMap) && joins(profile, traits) ? CLIENT_LEAVES_OUT : Dialect::Features();
 }
 
 Dialect::Traits launched(const Profile &profile, Dialect::Traits traits) {

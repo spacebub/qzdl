@@ -76,6 +76,8 @@ TEST(Netgame, UnsupportedMeansThePortDoesNotTakeTheSide) {
     EXPECT_FALSE(unsupported("gzdoom", joining("10.0.0.9")));
     EXPECT_TRUE(unsupported("prboom-plus", hosting(GameType::Coop)));
     EXPECT_FALSE(unsupported("prboom-plus", joining("10.0.0.9")));
+    EXPECT_TRUE(unsupported("odamex", hosting(GameType::Coop)));
+    EXPECT_FALSE(unsupported("odamex", joining("10.0.0.9")));
     EXPECT_TRUE(unsupported("helion", joining("10.0.0.9")));
     EXPECT_FALSE(unsupported("helion", MultiplayerSettings{}));
 }
@@ -202,6 +204,8 @@ TEST(Netgame, OnlyAServerLeavesTheSaveReplayAndPlayerOut) {
     EXPECT_EQ(leftOut("zandronum", MultiplayerSettings{}), Dialect::Features());
     EXPECT_EQ(leftOut("gzdoom", hosting(GameType::Coop)), Dialect::Features());
     EXPECT_EQ(leftOut("gzdoom", joining("10.0.0.9")), Dialect::Features());
+    EXPECT_EQ(leftOut("odamex", joining("10.0.0.9")), Netgame::CLIENT_LEAVES_OUT);
+    EXPECT_EQ(leftOut("odamex", hosting(GameType::Coop)), Dialect::Features());
 }
 
 TEST(Netgame, AZdoomPortTakesEveryTuningSwitch) {

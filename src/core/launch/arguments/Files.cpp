@@ -44,6 +44,11 @@ void addPatches(std::vector<std::string> &args,
 
     for (const Patch &patch : files.patches) {
         reads(reached, patch.file);
+
+        if (reached != nullptr && traits.has(Feature::writesPatches)) {
+            reached->push_back({.path = patch.file, .access = Access::writes});
+        }
+
         args.push_back(patch.file);
     }
 }

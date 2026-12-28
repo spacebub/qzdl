@@ -155,6 +155,8 @@ std::filesystem::path folder(const Config &config) {
             return chocolateFolder(config, traits, *known, file);
         case Dialect::Dialect::eternity:
             return eternityFolder(config, traits, file);
+        case Dialect::Dialect::odamex:
+            return {};
         case Dialect::Dialect::boom:
         case Dialect::Dialect::legacy:
         case Dialect::Dialect::doom: {
@@ -225,6 +227,7 @@ std::vector<std::string> saves(const Config &config) {
         case Dialect::Dialect::dsda:
         case Dialect::Dialect::chocolate:
         case Dialect::Dialect::eternity:
+        case Dialect::Dialect::odamex:
         case Dialect::Dialect::boom:
         case Dialect::Dialect::legacy:
         case Dialect::Dialect::doom:
