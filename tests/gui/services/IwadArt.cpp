@@ -242,6 +242,14 @@ TEST_F(IwadArtTest, AnImageIsCachedAsItsOwnFile) {
     EXPECT_EQ(filesEndingIn(".png"), 1);
 }
 
+TEST_F(IwadArtTest, ASolidPngIsOpaqueAndASeeThroughOneIsNot) {
+    const std::string solid = addon("solid.wad", {{"TITLEPIC", Bytes::png(64, 64)}}).string();
+    const std::string clear = addon("clear.wad", {{"TITLEPIC", Bytes::png(64, 64, 0x802A1A10)}}).string();
+
+    EXPECT_EQ(read(solid).format(), BL_FORMAT_XRGB32);
+    EXPECT_EQ(read(clear).format(), BL_FORMAT_PRGB32);
+}
+
 TEST_F(IwadArtTest, AFileWithoutArtIsRememberedAsNone) {
     (void)read(tests::Corpus::pwad(1).string());
 

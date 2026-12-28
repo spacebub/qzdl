@@ -16,6 +16,7 @@
 ### Changed
 
 - The game type of a hosted game is now a dropdown
+- Resizing the window with the library open is faster, and the art on the cards stays sharp while you do it
 - Hosting shows and passes only the limits the game type uses, so co-op no longer offers a frag limit
 - Duplicate tics stop at the highest number the port takes
 - The port no longer gets add-ons it cannot load. They stay in the profile, marked unsupported, and load again when you go back to a port that takes them

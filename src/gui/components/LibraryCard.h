@@ -34,10 +34,12 @@
 
 namespace components {
 
-// The art of a card at rest and lit. Cards showing the same art at the same size share them.
+// The art of a card at rest and lit, both opaque. Cards showing the same art at the same size share them.
 struct CardSprites {
     BLImage rest;
-    BLImage lit;
+
+    // Empty until a card shows it.
+    mutable BLImage lit;
 };
 
 // One card on a library shelf: the art, the play badge, and what is known about
@@ -205,11 +207,6 @@ private:
     void paintMeta(const ttk::Painter &painter, const BLRect &box) const;
     void paintBadges(const ttk::Painter &painter, const BLRect &row);
 
-    // The art as two finished sprites, built once per size and cross-faded: at rest
-    // and lit. Gradient, sheen, artwork, scrim, ember and dim are all fixed in them,
-    // so a hover is two blits rather than a composite, a gradient and a mask per frame.
-    void ground(int wide, int tall);
-
     void showMenu();
 
     // Where the card's face is, with the carry and the rise applied.
@@ -251,8 +248,8 @@ private:
         std::vector<State::BadgeSpec> badges;
         State::RunState status = State::RunState::None;
 
-        // The build of the art sprites it was drawn over: a rebuild at the size the
-        // card settled on, or for new art, leaves everything else here standing.
+        // The build of the art sprites it was drawn over: a rebuild for new art
+        // leaves everything else here standing.
         int ground = 0;
 
         int wide = 0;
@@ -303,14 +300,6 @@ private:
     bool _groundPlayable = false;
     bool _groundCaptioned = false;
     bool _drawn = false;
-
-    // A resize hands the card a new size every frame, and rebuilding the sprites
-    // for each of them is most of what a resize costs. The old ones are stretched
-    // until the size has held still for a moment.
-    int _wantedWide = 0;
-    int _wantedTall = 0;
-    double _resized = 0.0;
-    bool _holding = false;
 
     ttk::Anim::Tween _rise;  // 0 at rest, 1 hovered
     ttk::Anim::Tween _press; // 0 up, 1 down

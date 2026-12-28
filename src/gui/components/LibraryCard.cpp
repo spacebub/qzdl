@@ -51,6 +51,9 @@ constexpr double DROP_REST = 2.0;
 constexpr double DROP_LIT = 6.0;
 constexpr double CAST = 1.0;
 
+// How far inside the edge of the shadow the face is sure to cover it: the drop, the turn and the rounded corners.
+constexpr double COVERED = 20.0;
+
 // How far a hovered card lifts, and how far a pressed one gives.
 constexpr double LIFT = 3.0;
 constexpr double PUSH = 1.0;
@@ -376,19 +379,47 @@ std::vector<std::pair<SpriteKey, std::weak_ptr<const CardSprites>>> &spriteCache
     return cache;
 }
 
+// The picture scaled to fill the sprite and cropped evenly.
+bool coverWith(const BLImage &shot, BLImage &sprite) {
+    const double scale = std::max(static_cast<double>(sprite.width()) / shot.width(),
+                                  static_cast<double>(sprite.height()) / shot.height());
+    const double left = (sprite.width() - (shot.width() * scale)) / 2.0;
+    const double top = (sprite.height() - (shot.height() * scale)) / 2.0;
+    const Warp::Map map{{{scale, 0.0, left}, {0.0, scale, top}, {0.0, 0.0, 1.0}}};
+
+    return Warp::render(shot, BLPointI{0, 0}, map, BLRectI{0, 0, sprite.width(), sprite.height()}, true, sprite);
+}
+
+// What shows where there is no art, or through art that is not opaque.
+void paintGround(BLContext &into, const BLRect &whole) {
+    BLGradient down = Paint::down(whole);
+
+    down.add_stop(0.0, Cards::artTop);
+    down.add_stop(0.55, Cards::artMiddle);
+    down.add_stop(1.0, Cards::artBottom);
+
+    into.fill_rect(whole, down);
+
+    // The sheen off the left edge.
+    BLGradient sheen(BLLinearGradientValues{0.0, 0.0, whole.w, 0.0});
+
+    sheen.add_stop(0.0, BLRgba32(0x0effffff));
+    sheen.add_stop(0.7, BLRgba32(0x00ffffff));
+
+    into.fill_rect(whole, sheen);
+}
+
 std::shared_ptr<CardSprites> drawSprites(const SpriteKey &key) {
     const BLImage &shot = key.shot;
     const int wide = key.wide;
     const int tall = key.tall;
-    const bool playable = key.playable;
     const bool captioned = key.captioned;
     const bool drawn = !shot.is_empty();
     const auto columns = static_cast<int>(std::lround(wide * key.scale));
     const auto rows = static_cast<int>(std::lround(tall * key.scale));
     auto made = std::make_shared<CardSprites>();
 
-    if (made->rest.create(columns, rows, BL_FORMAT_PRGB32) != BL_SUCCESS
-        || made->lit.create(columns, rows, BL_FORMAT_PRGB32) != BL_SUCCESS) {
+    if (made->rest.create(columns, rows, BL_FORMAT_XRGB32) != BL_SUCCESS) {
         return nullptr;
     }
 
@@ -396,105 +427,82 @@ std::shared_ptr<CardSprites> drawSprites(const SpriteKey &key) {
     const BLRect whole{0.0, 0.0, static_cast<double>(wide), static_cast<double>(tall)};
     const BLMatrix2D fit = BLMatrix2D::make_scaling(columns / whole.w, rows / whole.h);
 
-    // The layers both sprites share.
-    BLImage common;
+    // Opaque art covers the ground, so it is laid alone.
+    const bool covered = shot.format() == BL_FORMAT_XRGB32 && coverWith(shot, made->rest);
 
-    if (common.create(columns, rows, BL_FORMAT_PRGB32) != BL_SUCCESS) {
-        return nullptr;
+    BLContext into(made->rest);
+
+    into.set_transform(fit);
+
+    if (!covered) {
+        paintGround(into, whole);
+        Paint::cover(into, whole, shot);
     }
 
-    {
-        BLContext into(common);
+    if (!drawn) {
+        // The mark, where there is no title screen.
+        const BLImage &mark = Mark::of(256);
 
-        into.set_comp_op(BL_COMP_OP_SRC_COPY);
-        into.fill_all(BLRgba32(0x00000000));
-        into.set_comp_op(BL_COMP_OP_SRC_OVER);
-        into.set_transform(fit);
+        const double side = std::min(whole.h * 0.44, 64.0);
+        const double lift = captioned ? -9.0 : 0.0;
 
-        BLGradient down = Paint::down(whole);
-
-        down.add_stop(0.0, Cards::artTop);
-        down.add_stop(0.55, Cards::artMiddle);
-        down.add_stop(1.0, Cards::artBottom);
-
-        into.fill_rect(whole, down);
-
-        // The sheen off the left edge.
-        BLGradient sheen(BLLinearGradientValues{0.0, 0.0, whole.w, 0.0});
-
-        sheen.add_stop(0.0, BLRgba32(0x0effffff));
-        sheen.add_stop(0.7, BLRgba32(0x00ffffff));
-
-        into.fill_rect(whole, sheen);
-
-        if (drawn) {
-            Paint::cover(into, whole, shot);
-        } else {
-            // The mark, where there is no title screen.
-            const BLImage &mark = Mark::of(256);
-
-            const double side = std::min(whole.h * 0.44, 64.0);
-            const double lift = captioned ? -9.0 : 0.0;
-
-            if (!mark.is_empty()) {
-                into.set_global_alpha(0.72);
-                into.blit_image(BLRect{(whole.w - side) / 2.0, ((whole.h - side) / 2.0) + lift, side, side}, mark);
-                into.set_global_alpha(1.0);
-            }
+        if (!mark.is_empty()) {
+            into.set_global_alpha(0.72);
+            into.blit_image(BLRect{(whole.w - side) / 2.0, ((whole.h - side) / 2.0) + lift, side, side}, mark);
+            into.set_global_alpha(1.0);
         }
-
-        if (captioned && drawn) {
-            const BLRect scrim{0.0, whole.h - 46.0, whole.w, 46.0};
-            BLGradient veil = Paint::down(scrim);
-
-            veil.add_stop(0.0, BLRgba32(0x00000000));
-            veil.add_stop(1.0, BLRgba32(0xb3000000));
-
-            into.fill_rect(scrim, veil);
-        }
-
-        // The hairline along the top.
-        into.fill_rect(BLRect{Theme::radius, 0.0, whole.w - (Theme::radius * 2.0), 1.0}, BLRgba32(0x14ffffff));
-
-        into.end();
     }
 
-    // The two states, which differ only in the ember's strength and the dim.
-    const BLRectI slice{0, 0, columns, rows};
+    if (captioned && drawn) {
+        const BLRect scrim{0.0, whole.h - 46.0, whole.w, 46.0};
+        BLGradient veil = Paint::down(scrim);
 
-    for (int state = 0; state < 2; ++state) {
-        BLImage &into_image = state == 0 ? made->rest : made->lit;
-        const double strength = state == 0 ? 0.0 : 1.0;
+        veil.add_stop(0.0, BLRgba32(0x00000000));
+        veil.add_stop(1.0, BLRgba32(0xb3000000));
 
-        BLContext into(into_image);
-
-        into.set_comp_op(BL_COMP_OP_SRC_COPY);
-        into.blit_image(BLPoint{0.0, 0.0}, common, slice);
-        into.set_comp_op(BL_COMP_OP_SRC_OVER);
-        into.set_transform(fit);
-
-        const double reach = std::max(whole.w, whole.h) * 0.95;
-        const BLPoint middle{whole.w * 0.3, whole.h * 1.05};
-
-        if (strength > 0.0) {
-            BLGradient ember(BLRadialGradientValues{middle.x, middle.y, middle.x, middle.y, reach});
-
-            ember.add_stop(0.0, Theme::alpha(Cards::ember, 0.38 * strength));
-            ember.add_stop(0.45, Theme::alpha(Cards::ember, 0.12 * strength));
-            ember.add_stop(1.0, Theme::alpha(Cards::ember, 0.0));
-
-            into.fill_rect(whole, ember);
-        }
-
-        // The dim under the play badge, which only the lit sprite carries.
-        if (state == 1 && playable) {
-            into.fill_rect(whole, Theme::alpha(Cards::artBottom, 0.35));
-        }
-
-        into.end();
+        into.fill_rect(scrim, veil);
     }
+
+    // The hairline along the top.
+    into.fill_rect(BLRect{Theme::radius, 0.0, whole.w - (Theme::radius * 2.0), 1.0}, BLRgba32(0x14ffffff));
+
+    into.end();
 
     return made;
+}
+
+// The art of a card under the pointer: an ember, and the dim under the play badge where there is one. Drawn over the
+// art at rest when a card first shows it, since most never do.
+const BLImage &litOf(const CardSprites &sprites, const bool playable) {
+    const int columns = sprites.rest.width();
+    const int rows = sprites.rest.height();
+
+    if (!sprites.lit.is_empty() || sprites.lit.create(columns, rows, BL_FORMAT_XRGB32) != BL_SUCCESS) {
+        return sprites.lit;
+    }
+
+    BLContext into(sprites.lit);
+
+    into.set_comp_op(BL_COMP_OP_SRC_COPY);
+    into.blit_image(BLPointI{0, 0}, sprites.rest);
+    into.set_comp_op(BL_COMP_OP_SRC_OVER);
+
+    const BLPoint middle{columns * 0.3, rows * 1.05};
+    BLGradient ember(BLRadialGradientValues{middle.x, middle.y, middle.x, middle.y, std::max(columns, rows) * 0.95});
+
+    ember.add_stop(0.0, Theme::alpha(Cards::ember, 0.38));
+    ember.add_stop(0.45, Theme::alpha(Cards::ember, 0.12));
+    ember.add_stop(1.0, Theme::alpha(Cards::ember, 0.0));
+
+    into.fill_all(ember);
+
+    if (playable) {
+        into.fill_all(Theme::alpha(Cards::artBottom, 0.35));
+    }
+
+    into.end();
+
+    return sprites.lit;
 }
 
 std::shared_ptr<const CardSprites> spritesFor(SpriteKey key) {
@@ -521,7 +529,15 @@ std::shared_ptr<const CardSprites> spritesFor(SpriteKey key) {
 
 }
 
-void LibraryCard::ground(const int wide, const int tall) {
+void LibraryCard::readyArt() {
+    // The size at rest: the rise lifts the card and never scales it.
+    const int wide = static_cast<int>(std::lround(_box.w));
+    const int tall = static_cast<int>(std::lround(ART));
+
+    if (wide <= 0 || tall <= 0) {
+        return;
+    }
+
     const BLImage shot = artwork ? artwork(artKey) : BLImage();
     const double scale = Pixels::scale();
 
@@ -553,35 +569,6 @@ void LibraryCard::ground(const int wide, const int tall) {
             .playable = playable,
             .captioned = !caption.empty(),
     });
-}
-
-void LibraryCard::readyArt() {
-    // Built at the size the card has at rest: the rise is a 2% stretch of the
-    // sprites rather than a rebuild, which would hold the art blurred for a beat.
-    const int wide = static_cast<int>(std::lround(_box.w));
-    const int tall = static_cast<int>(std::lround(ART));
-
-    if (wide <= 0 || tall <= 0) {
-        return;
-    }
-
-    if (wide != _wantedWide || tall != _wantedTall) {
-        _wantedWide = wide;
-        _wantedTall = tall;
-        _resized = now();
-    }
-
-    // Rebuilding the sprites for every size a resize hands over is most of what it
-    // costs, so the old ones are stretched until the size holds still. Art arriving
-    // is not a resize and is drawn at once.
-    _holding = _sprites != nullptr && (wide != _groundWide || tall != _groundTall) && now() - _resized <= 0.12;
-
-    ground(_holding ? _groundWide : wide, _holding ? _groundTall : tall);
-
-    // Whatever was stretched is rebuilt at the right size a moment later.
-    if (_holding) {
-        wake();
-    }
 }
 
 void LibraryCard::paintArt(const Painter &painter, const BLRect &box) {
@@ -620,7 +607,7 @@ void LibraryCard::paintArt(const Painter &painter, const BLRect &box) {
         into.fill_path(_shape, _restFill);
 
         if (lit > 0.0) {
-            _litFill.set_image(_sprites->lit);
+            _litFill.set_image(litOf(*_sprites, _groundPlayable));
             _litFill.set_extend_mode(BL_EXTEND_MODE_PAD);
             _litFill.set_transform(at);
 
@@ -630,7 +617,7 @@ void LibraryCard::paintArt(const Painter &painter, const BLRect &box) {
         }
     }
 
-    // Type stays sharp over a stretched sprite, and the art is dark in both shades.
+    // The art is dark in both shades.
     // Hung off the card's middle, which the rise scales about, so it holds still.
     if (!caption.empty()) {
         const BLFont &small = painter.font(600, Theme::fontTiny);
@@ -785,8 +772,6 @@ void LibraryCard::paint(const Painter &painter) {
 }
 
 void LibraryCard::paintShadow(const Painter &painter, const BLRect &card) const {
-    // The shadow, as a sprite: the middle of it is about to be covered by an
-    // opaque face, so it is blitted as a frame rather than a filled rectangle.
     const double lit = _rise.value();
     const double blur = std::round((BLUR_REST + ((BLUR_LIT - BLUR_REST) * lit)) / 2.0) * 2.0;
     const double drop = DROP_REST + ((DROP_LIT - DROP_REST) * lit);
@@ -805,10 +790,22 @@ void LibraryCard::paintShadow(const Painter &painter, const BLRect &card) const 
         return;
     }
 
-    const double out = Paint::bleed(blur * scale);
+    const auto out = static_cast<int>(Paint::bleed(blur * scale));
     const BLPoint at = window.point(BLPoint{card.x, card.y + std::round(drop)});
+    const int left = static_cast<int>(std::lround(at.x)) - out;
+    const int top = static_cast<int>(std::lround(at.y)) - out;
 
-    into.blit_image(BLPoint{at.x - out, at.y - out}, cast);
+    // The opaque face covers the middle, also when the card is turned, so only the rim is laid.
+    const int rim = out + static_cast<int>(std::ceil(COVERED * scale));
+    const int wide = cast.width();
+    const int tall = cast.height();
+
+    const auto lay = [&](const BLRectI &part) { into.blit_image(BLPointI{left + part.x, top + part.y}, cast, part); };
+
+    lay(BLRectI{0, 0, wide, rim});
+    lay(BLRectI{0, tall - rim, wide, rim});
+    lay(BLRectI{0, rim, rim, tall - (rim * 2)});
+    lay(BLRectI{wide - rim, rim, rim, tall - (rim * 2)});
 }
 
 LibraryCard::Still LibraryCard::stillOf(const BLRectI &sheet) const {
@@ -1374,13 +1371,6 @@ bool LibraryCard::advance(const double now) {
     const bool whole = _rise.value() != rise || _press.value() != push || _tiltX != tiltX || _tiltY != tiltY
                        || _slideX.value() != slideX || _slideY.value() != slideY || pose() != laid;
 
-    // The size has held still long enough: the stretched sprites are rebuilt at it.
-    if (_holding && now - _resized > 0.12) {
-        _holding = false;
-
-        invalidate(onScreen(artBox()));
-    }
-
     if (whole) {
         invalidate(was);
         invalidate();
@@ -1406,7 +1396,7 @@ bool LibraryCard::advance(const double now) {
         invalidate(onScreen(_statePill));
     }
 
-    if (moving || _holding) {
+    if (moving) {
         return true;
     }
 

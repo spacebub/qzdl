@@ -16,7 +16,9 @@
  */
 
 #include <algorithm>
+#include <cstddef>
 #include <cstdint>
+#include <cstdlib>
 #include <functional>
 #include <memory>
 #include <string>
@@ -179,6 +181,32 @@ protected:
         into.end();
 
         return made;
+    }
+
+    static BLImage halves(const BLFormat format) {
+        BLImage made = solid(320, 240, BLRgba32(0xff2040d0));
+        BLContext into(made);
+
+        into.fill_rect(BLRectI{0, 0, 130, 100}, BLRgba32(0xffd04020));
+        into.end();
+        made.convert(format);
+
+        return made;
+    }
+
+    // The most any channel of two pictures of the window differs by.
+    static int apart(const std::vector<std::uint32_t> &one, const std::vector<std::uint32_t> &other) {
+        int most = 0;
+
+        for (std::size_t at = 0; at < one.size(); ++at) {
+            for (unsigned shift = 0; shift < 32; shift += 8) {
+                most = std::max(most,
+                                std::abs(static_cast<int>((one[at] >> shift) & 0xffU)
+                                         - static_cast<int>((other[at] >> shift) & 0xffU)));
+            }
+        }
+
+        return most;
     }
 
     static std::vector<ttk::Menu::Row> actions() {
@@ -869,7 +897,32 @@ TEST_F(LibraryCardTest, WithoutATitleScreenTheMarkStandsInTheArt) {
     EXPECT_GT(drawn.pixels, 0U);
 }
 
-TEST_F(LibraryCardTest, AResizedCardSettlesToTheSamePixelsAsAFreshOne) {
+TEST_F(LibraryCardTest, OpaqueArtLooksLikeTheSameArtWithAnAlphaChannel) {
+    shot = halves(BL_FORMAT_PRGB32);
+    make();
+
+    const std::vector<std::uint32_t> resting = canvas.pixels();
+
+    hover(MIDDLE);
+    canvas.full();
+
+    const std::vector<std::uint32_t> lit = canvas.pixels();
+
+    away();
+    shot = halves(BL_FORMAT_XRGB32);
+    make();
+
+    EXPECT_LE(apart(canvas.pixels(), resting), 1);
+    EXPECT_TRUE(card->sprites()->lit.is_empty());
+
+    hover(MIDDLE);
+    canvas.full();
+
+    EXPECT_LE(apart(canvas.pixels(), lit), 1);
+    EXPECT_FALSE(card->sprites()->lit.is_empty());
+}
+
+TEST_F(LibraryCardTest, AResizedCardIsDrawnLikeAFreshOneAtOnce) {
     make();
     hover(MIDDLE);
     away();
@@ -878,7 +931,6 @@ TEST_F(LibraryCardTest, AResizedCardSettlesToTheSamePixelsAsAFreshOne) {
 
     static_cast<parts::Holder *>(card->parent())->spot = wide;
     ui().relayout();
-    canvas.run(30);
     canvas.full();
 
     const std::vector<std::uint32_t> resized = canvas.pixels();

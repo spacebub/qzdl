@@ -97,6 +97,27 @@ BLImage stretched(const BLImage &from, const int height) {
     return to;
 }
 
+// A PNG with a palette or an alpha channel decodes as see-through even where no pixel is, and such art draws slower.
+void markOpaque(BLImage &image) {
+    BLImageData data{};
+
+    if (image.format() != BL_FORMAT_PRGB32 || image.get_data(&data) != BL_SUCCESS) {
+        return;
+    }
+
+    const auto *read = static_cast<const uint8_t *>(data.pixel_data);
+
+    for (int row = 0; row < data.size.h; row++) {
+        const auto *line = reinterpret_cast<const uint32_t *>(read + (row * data.stride));
+
+        if (std::any_of(line, line + data.size.w, [](const uint32_t pixel) { return pixel < 0xff000000U; })) {
+            return;
+        }
+    }
+
+    image.convert(BL_FORMAT_XRGB32);
+}
+
 // Three bytes a pixel as the WAD reader hands them over, into what Blend2D draws.
 BLImage imageOfPixels(const int width, const int height, const std::vector<std::uint8_t> &pixels) {
     BLImage made;
@@ -795,6 +816,8 @@ IwadArt::Read IwadArt::read(const std::string &key) {
             made.reset();
         } else if (made.height() == SQUASHED) {
             made = stretched(made, STRETCHED);
+        } else {
+            markOpaque(made);
         }
 
         done.image = std::move(made);
