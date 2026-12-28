@@ -165,6 +165,7 @@ Profile Import::profileFromSection(const Ini::Section &section) {
     mp.unlisted = sectionInt(section, IniKey::UNLISTED, 0) != 0;
     mp.noBroadcast = sectionInt(section, IniKey::NO_BROADCAST, 0) != 0;
     mp.upnp = sectionInt(section, IniKey::UPNP, 0) != 0;
+    mp.noVerification = sectionInt(section, IniKey::NO_VERIFICATION, 0) != 0;
 
     for (const NetTexts::Text &text : NetTexts::ALL) {
         mp.setText(text.feature, section.get(text.iniKey));
@@ -257,6 +258,7 @@ void Import::profileToSection(const Profile &profile, Ini::Section &section) {
     section.set(IniKey::UNLISTED, mp.unlisted ? IniValue::ON : IniValue::OFF);
     section.set(IniKey::NO_BROADCAST, mp.noBroadcast ? IniValue::ON : IniValue::OFF);
     section.set(IniKey::UPNP, mp.upnp ? IniValue::ON : IniValue::OFF);
+    section.set(IniKey::NO_VERIFICATION, mp.noVerification ? IniValue::ON : IniValue::OFF);
 
     for (const NetTexts::Text &text : NetTexts::ALL) {
         setIfSet(section, text.iniKey, mp.text(text.feature));

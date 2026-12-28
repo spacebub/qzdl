@@ -51,6 +51,7 @@ public:
     void setUnlisted(bool value) const;
     void setNoBroadcast(bool value) const;
     void setUpnp(bool value) const;
+    void setNoVerification(bool value) const;
     void setExtratic(bool value) const;
     void setNetmode(int value) const;
     void setDup(int value) const;

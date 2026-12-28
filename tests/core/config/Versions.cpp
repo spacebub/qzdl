@@ -238,6 +238,7 @@ void withoutWhatItLacked(Config &want, const int version) {
             mp.unlisted = false;
             mp.noBroadcast = false;
             mp.upnp = false;
+            mp.noVerification = false;
             mp.texts.clear();
             mp.setText(Dialect::Feature::fragLimit, frags);
             mp.setText(Dialect::Feature::timeLimit, time);

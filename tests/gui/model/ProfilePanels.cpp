@@ -520,13 +520,14 @@ TEST_F(Multiplayer, TheServerSettingsAreWrittenAndPushed) {
     panels().setUnlisted(true);
     panels().setNoBroadcast(true);
     panels().setUpnp(true);
+    panels().setNoVerification(true);
 
     EXPECT_EQ(mp().weapons, Weapons::Buckshot);
     EXPECT_EQ(cfg().weapons, Weapons::Buckshot);
     EXPECT_EQ(mp().maxPlayers, 6);
     EXPECT_EQ(cfg().maxPlayers, 6);
-    EXPECT_TRUE(mp().unlisted && mp().noBroadcast && mp().upnp);
-    EXPECT_TRUE(cfg().unlisted && cfg().noBroadcast && cfg().upnp);
+    EXPECT_TRUE(mp().unlisted && mp().noBroadcast && mp().upnp && mp().noVerification);
+    EXPECT_TRUE(cfg().unlisted && cfg().noBroadcast && cfg().upnp && cfg().noVerification);
 }
 
 TEST_F(Multiplayer, EveryFieldIsSaved) {

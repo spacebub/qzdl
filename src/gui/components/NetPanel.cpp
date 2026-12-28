@@ -153,7 +153,7 @@ namespace components {
 
 using Dialect::Feature;
 
-NetPanel::Typed NetPanel::typed(Box *row, const Feature feature, const std::string &label, const double share) {
+NetPanel::Typed NetPanel::typed(Widget *row, const Feature feature, const std::string &label, const double share) {
     Field *field = row->append(std::make_unique<Field>(
             label, [this, feature](const std::string &value) { _reach->config.panels().setNetText(feature, value); }));
 
@@ -163,13 +163,13 @@ NetPanel::Typed NetPanel::typed(Box *row, const Feature feature, const std::stri
     return {.feature = feature, .field = field};
 }
 
-void NetPanel::show(const std::vector<Typed> &fields) {
+void NetPanel::show(const std::span<const Typed> fields, const bool wanted) {
     const State::Cfg &cfg = State::get().cfg;
 
     for (const Typed &each : fields) {
         const std::string &text = cfg.netTexts.get(each.feature);
 
-        each.field->set_visible(cfg.netFeatures.has(each.feature));
+        each.field->set_visible(wanted && cfg.netFeatures.has(each.feature));
 
         if (each.field->text() != text) {
             each.field->set_text(text);
@@ -274,6 +274,20 @@ NetPanel::NetPanel(Reach *reach)
                     "keeps it to whoever has the address";
     _listed->fixedHeight = Theme::control;
 
+    _hostPassword = typed(_hosting, Feature::password, "Password to connect", 0.0);
+    _hostPassword.field->placeholder("None")->fixedWidth = 200.0;
+
+    Box *files = _hosting->append(Box::column());
+
+    files->spacing(6.0);
+    files->append(std::make_unique<Label>("Files"))->section();
+
+    _noVerification = files->append(std::make_unique<Toggle>(
+            "May differ", [this](const bool on) { _reach->config.panels().setNoVerification(on); }));
+
+    _noVerification->hint = "Lets in players whose files do not match those of the host. The game may fall out of step";
+    _noVerification->fixedHeight = Theme::control;
+
     // Joining.
     _joining = body->append(Box::row());
     _joining->spacing(12.0);
@@ -283,14 +297,11 @@ NetPanel::NetPanel(Reach *reach)
             [this](const std::string &value) { _reach->config.panels().setHost(value); },
             [this](const std::string &value) { _reach->config.panels().setNetPort(value); }));
 
-    _address->stretch = 1.0;
-
-    _answerRow = body->append(Box::row());
-    _answerRow->spacing(12.0);
+    _address->stretch = 2.0;
 
     _answers = {
-            typed(_answerRow, Feature::password, "Password to connect", 1.0),
-            typed(_answerRow, Feature::joinPassword, "Password to play", 1.0),
+            typed(_joining, Feature::password, "Password to connect", 1.0),
+            typed(_joining, Feature::joinPassword, "Password to play", 1.0),
     };
 
     for (const Typed &each : _answers) {
@@ -474,7 +485,7 @@ NetPanel::NetPanel(Reach *reach)
     _dup = knobs->append(std::make_unique<Stepper>("Duplicate tics",
                                                    [this](const int value) { _reach->config.panels().setDup(value); }));
 
-    _dup->range(1, 9)->clearable(0, "Off")->editable()->tooltip(
+    _dup->clearable(0, "Off")->editable()->tooltip(
             "Sends each tic more than once, which trades bandwidth for a connection that "
             "drops packets");
     _dup->fixedWidth = 170.0;
@@ -581,13 +592,13 @@ void NetPanel::sync() {
     show(_limits);
     show(_server);
     show(_answers);
+    show({&_hostPassword, 1}, !features.has(Feature::hostsServer));
 
     const bool limited = std::ranges::any_of(_limits, [](const Typed &each) { return each.field->visible(); });
 
     _limits.front().field->parent()->set_visible(limited);
     _rules->set_visible(hosting && (limited || features.has(Feature::savegame)));
     _serverRows->set_visible(hosting && features.has(Feature::hostsServer));
-    _answerRow->set_visible(joining && features.has(Feature::clientPassword));
 
     if (cfg.netRole == NetRole::Alone) {
         _note->set_visible(true);
@@ -694,6 +705,9 @@ void NetPanel::sync() {
     _upnp->set_visible(features.has(Feature::upnp));
     _upnp->set_checked(cfg.upnp);
 
+    _noVerification->parent()->set_visible(features.has(Feature::noVerification));
+    _noVerification->set_checked(cfg.noVerification);
+
     _listed->parent()->set_visible(features.has(Feature::hostListed));
     _listed->set_checked(cfg.listed);
 
@@ -740,6 +754,7 @@ void NetPanel::sync() {
     _netmode->set_current(std::clamp(cfg.netmode, NETMODE_PORT, 1));
 
     _dup->set_visible(features.has(Feature::dup));
+    _dup->range(cfg.dupRange.least, cfg.dupRange.most);
     _dup->set_value(cfg.dup);
 
     _extratic->parent()->set_visible(features.has(Feature::extratic));

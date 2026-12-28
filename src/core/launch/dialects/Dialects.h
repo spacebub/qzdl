@@ -345,6 +345,7 @@ inline constexpr std::array CHOCOLATE_LINE_CHANGES = join(TURBO_TO_400,
                                                           std::to_array<Spelling>({
                                                                   {joins, {"-connect"}},
                                                                   {timeLimit, {"-timer"}},
+                                                                  {dup, {"-dup", {}, {}, Range{.least = 1, .most = 9}}},
                                                           }));
 
 [[nodiscard]] constexpr Traits withConfig(Traits traits, const std::string_view configName) {

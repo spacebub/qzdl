@@ -177,6 +177,7 @@
         "unlisted": false,
         "noBroadcast": false,
         "upnp": false,
+        "noVerification": false,
         "fragLimit": "",
         "timeLimit": "",
         "pointLimit": "",

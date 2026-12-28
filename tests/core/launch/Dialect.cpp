@@ -2288,21 +2288,23 @@ TEST(DialectVersions, Skulltag0_97dLacksWhatLaterReleasesBrought) {
     EXPECT_EQ(d.loads, SaveNames::path);
 }
 
-TEST(DialectVersions, UzdoomBefore5_0_0TakesNetmodeAndHasNoNetgameFolderOrCoopPreset) {
+TEST(DialectVersions, UzdoomBefore5_0_0TakesNetmodeAndLacksWhat5_0_0Brought) {
     const Dialect::Traits latest = Dialect::of(release("", "uzdoom"));
     const Dialect::Traits newest = Dialect::of(release("5.0.0", "uzdoom"));
     const Dialect::Traits older = Dialect::of(release("4.14.3", "uzdoom"));
-    const Dialect::Features versioned = Feature::netmode | Feature::netgameFolder | Feature::coopPreset;
+    const Dialect::Features brought = Feature::netgameFolder | Feature::coopPreset | Feature::password
+                                      | Feature::clientPassword | Feature::noVerification;
+    const Dialect::Features versioned = brought | Feature::netmode;
 
     EXPECT_EQ(newest.features, latest.features);
+    EXPECT_EQ(latest.features & brought, brought);
+    EXPECT_EQ(older.features & brought, Dialect::Features());
+    EXPECT_EQ(Dialect::arg(latest, Feature::dup).range.most, 3);
+    EXPECT_EQ(Dialect::arg(older, Feature::dup).range.most, 5);
     EXPECT_FALSE(latest.has(Feature::netmode));
-    EXPECT_TRUE(latest.has(Feature::netgameFolder));
-    EXPECT_TRUE(latest.has(Feature::coopPreset));
 
     EXPECT_TRUE(older.has(Feature::netmode));
     EXPECT_EQ(spelled(older, Feature::netmode), "-netmode");
-    EXPECT_FALSE(older.has(Feature::netgameFolder));
-    EXPECT_FALSE(older.has(Feature::coopPreset));
     EXPECT_EQ(older.features & ~versioned, latest.features & ~versioned);
     EXPECT_EQ(older.loads, latest.loads);
     EXPECT_EQ(older.line, latest.line);

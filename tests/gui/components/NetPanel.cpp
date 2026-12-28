@@ -141,12 +141,27 @@ protected:
     // How many play at once on a server, below its connections.
     ttk::Stepper &playing() { return *parts::hinted<ttk::Stepper>(_panel, "The rest watch until a place is free"); }
 
-    // The toggles of the server section come after Public.
-    ttk::Toggle &onMaster() { return *parts::all<ttk::Toggle>(_panel)[1]; }
+    // The toggles in the order of the panel, after Public.
+    ttk::Toggle &filesDiffer() { return *parts::all<ttk::Toggle>(_panel)[1]; }
 
-    ttk::Toggle &onLan() { return *parts::all<ttk::Toggle>(_panel)[2]; }
+    ttk::Toggle &onMaster() { return *parts::all<ttk::Toggle>(_panel)[2]; }
 
-    ttk::Toggle &upnp() { return *parts::all<ttk::Toggle>(_panel)[3]; }
+    ttk::Toggle &onLan() { return *parts::all<ttk::Toggle>(_panel)[3]; }
+
+    ttk::Toggle &upnp() { return *parts::all<ttk::Toggle>(_panel)[4]; }
+
+    // The first is on the row of the host, the next beside the address, the last in the server section.
+    std::vector<ttk::Field *> connectPasswords() {
+        std::vector<ttk::Field *> out;
+
+        for (ttk::Field *each : parts::all<ttk::Field>(_panel)) {
+            if (parts::labelled(each, "Password to connect") != nullptr) {
+                out.push_back(each);
+            }
+        }
+
+        return out;
+    }
 
     // The captions of the limits shown, in order.
     std::vector<std::string> limits() {
@@ -1103,7 +1118,7 @@ TEST_F(NetPanelTest, OnlyAPortThatHostsAServerShowsTheServerSettings) {
     EXPECT_FALSE(parts::visibleToTheRoot(&field("Name")));
 }
 
-TEST_F(NetPanelTest, OnlyAPortThatHostsAServerAsksAJoiningPlayerForPasswords) {
+TEST_F(NetPanelTest, OnlyAPortThatHostsAServerAsksAJoiningPlayerForAPasswordToPlay) {
     const auto asked = [this](const char *file) {
         make(joining(file, "10.0.0.7"));
 
@@ -1114,4 +1129,69 @@ TEST_F(NetPanelTest, OnlyAPortThatHostsAServerAsksAJoiningPlayerForPasswords) {
     EXPECT_TRUE(asked("skulltag"));
     EXPECT_FALSE(asked("gzdoom"));
     EXPECT_FALSE(asked("chocolate-doom"));
+}
+
+TEST_F(NetPanelTest, UzdoomHostsWithAPasswordAndMayLetFilesDiffer) {
+    make(hosting("uzdoom"));
+
+    ASSERT_EQ(connectPasswords().size(), 3U);
+    ASSERT_TRUE(parts::visibleToTheRoot(connectPasswords()[0]));
+    EXPECT_FALSE(parts::visibleToTheRoot(connectPasswords()[2]));
+
+    type(*connectPasswords()[0]->input(), "abc");
+    parts::click(ui(), filesDiffer());
+    sync();
+
+    EXPECT_EQ(settings().text(Dialect::Feature::password), "abc");
+    EXPECT_TRUE(settings().noVerification);
+    EXPECT_TRUE(filesDiffer().checked);
+}
+
+TEST_F(NetPanelTest, UzdoomJoinsWithOnePassword) {
+    make(joining("uzdoom", "10.0.0.7"));
+
+    EXPECT_TRUE(parts::visibleToTheRoot(connectPasswords()[1]));
+    EXPECT_FALSE(parts::visibleToTheRoot(&field("Password to play")));
+}
+
+TEST_F(NetPanelTest, AZandronumServerAsksForThePasswordInItsOwnSection) {
+    make(hosting("zandronum"));
+
+    EXPECT_FALSE(parts::visibleToTheRoot(connectPasswords()[0]));
+    EXPECT_TRUE(parts::visibleToTheRoot(connectPasswords()[2]));
+    EXPECT_FALSE(parts::visibleToTheRoot(&filesDiffer()));
+}
+
+TEST_F(NetPanelTest, AGzdoomHostHasNoPassword) {
+    make(hosting("gzdoom"));
+
+    for (const ttk::Field *each : connectPasswords()) {
+        EXPECT_FALSE(parts::visibleToTheRoot(each));
+    }
+
+    EXPECT_FALSE(parts::visibleToTheRoot(&filesDiffer()));
+}
+
+TEST_F(NetPanelTest, DuplicateTicsStopAtTheLimitOfThePort) {
+    for (const auto &[file, most] : {std::pair{"gzdoom", 5}, std::pair{"uzdoom", 3}, std::pair{"chocolate-doom", 9}}) {
+        Config what = hosting(file);
+
+        what.profiles.front().multiplayer.dup = 9;
+        make(std::move(what));
+
+        EXPECT_EQ(State::get().cfg.dup, most) << file;
+        EXPECT_EQ(settings().dup, 9) << file;
+    }
+}
+
+TEST_F(NetPanelTest, ASyncThatChangesNothingAsksForNoLayout) {
+    for (const char *file : {"zandronum", "uzdoom", "gzdoom", "chocolate-doom"}) {
+        for (Config &what : std::vector<Config>{hosting(file), joining(file, "10.0.0.7")}) {
+            make(std::move(what));
+            ui().settle();
+            _panel->sync();
+
+            EXPECT_FALSE(ui().settle()) << file;
+        }
+    }
 }

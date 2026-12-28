@@ -16,6 +16,7 @@
  */
 #pragma once
 
+#include <span>
 #include <string>
 #include <vector>
 
@@ -53,14 +54,14 @@ private:
 
     // A field for one of the settings NetTexts lists.
     struct Typed {
-        Dialect::Feature feature;
-        ttk::Field *field;
+        Dialect::Feature feature{};
+        ttk::Field *field = nullptr;
     };
 
-    [[nodiscard]] Typed typed(ttk::Box *row, Dialect::Feature feature, const std::string &label, double share);
+    [[nodiscard]] Typed typed(ttk::Widget *row, Dialect::Feature feature, const std::string &label, double share);
 
     // Shows the settings of the fields whose feature the launch takes.
-    static void show(const std::vector<Typed> &fields);
+    static void show(std::span<const Typed> fields, bool wanted = true);
 
     Reach *_reach;
 
@@ -77,11 +78,15 @@ private:
     std::vector<Typed> _limits;
     std::vector<Typed> _server;
     std::vector<Typed> _answers;
+
+    // On the row of a host that starts no server.
+    Typed _hostPassword{};
+    ttk::Toggle *_noVerification = nullptr;
+
     ttk::Toggle *_onMaster = nullptr;
     ttk::Toggle *_onLan = nullptr;
     ttk::Toggle *_upnp = nullptr;
     ttk::Box *_serverRows = nullptr;
-    ttk::Box *_answerRow = nullptr;
     ttk::Field *_savegame = nullptr;
     ttk::Label *_saveClash = nullptr;
     ttk::Label *_note = nullptr;

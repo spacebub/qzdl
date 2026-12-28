@@ -280,6 +280,8 @@ void readMultiplayer(yyjson_val *obj, MultiplayerSettings &m) {
             m.noBroadcast = Json::as_bool(val);
         } else if (key == ProfileKey::UPNP) {
             m.upnp = Json::as_bool(val);
+        } else if (key == ProfileKey::NO_VERIFICATION) {
+            m.noVerification = Json::as_bool(val);
         } else {
             // NOLINTNEXTLINE(readability-qualified-auto): the MSVC array iterator is a class, not a pointer.
             const auto text = std::ranges::find(NetTexts::ALL, key, &NetTexts::Text::key);
@@ -514,6 +516,7 @@ yyjson_mut_val *Profile::toJson(const Json::Builder &builder) const {
     put.field(mp, ProfileKey::UNLISTED, multiplayer.unlisted, fresh.multiplayer.unlisted);
     put.field(mp, ProfileKey::NO_BROADCAST, multiplayer.noBroadcast, fresh.multiplayer.noBroadcast);
     put.field(mp, ProfileKey::UPNP, multiplayer.upnp, fresh.multiplayer.upnp);
+    put.field(mp, ProfileKey::NO_VERIFICATION, multiplayer.noVerification, fresh.multiplayer.noVerification);
 
     for (const NetTexts::Text &text : NetTexts::ALL) {
         put.field(mp, text.key, multiplayer.text(text.feature), fresh.multiplayer.text(text.feature));

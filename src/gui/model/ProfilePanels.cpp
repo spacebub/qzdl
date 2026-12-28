@@ -71,13 +71,13 @@ void ProfilePanels::pushMultiplayer() {
     state.netPort = mp.port;
     state.extratic = mp.extratic;
     state.netmode = mp.netmode;
-    state.dup = mp.dup;
     state.savegame = mp.savegame;
     state.listed = mp.listed;
     state.weapons = mp.weapons;
     state.unlisted = mp.unlisted;
     state.noBroadcast = mp.noBroadcast;
     state.upnp = mp.upnp;
+    state.noVerification = mp.noVerification;
     state.netTexts = mp.texts;
     state.playerName = mp.playerName;
     state.playerColor = mp.playerColor;
@@ -90,6 +90,8 @@ void ProfilePanels::pushMultiplayer() {
     state.features = traits.features;
     state.players = Netgame::players(mp, traits);
     state.maxPlayers = Netgame::maxPlayers(mp, traits);
+    state.dup = Netgame::dup(mp, traits);
+    state.dupRange = Dialect::arg(traits, Dialect::Feature::dup).range;
     state.netFeatures = launched.features;
     state.gameTypes = Netgame::gameTypes(launched);
     state.gameTypePlayed = Netgame::played(mp.gameType, launched);
@@ -423,6 +425,11 @@ void ProfilePanels::setNoBroadcast(const bool value) const {
 
 void ProfilePanels::setUpnp(const bool value) const {
     multiplayer().upnp = value;
+    multiplayerChanged();
+}
+
+void ProfilePanels::setNoVerification(const bool value) const {
+    multiplayer().noVerification = value;
     multiplayerChanged();
 }
 

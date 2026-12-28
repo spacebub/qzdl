@@ -418,6 +418,7 @@ struct Cfg {
     bool unlisted = false;
     bool noBroadcast = false;
     bool upnp = false;
+    bool noVerification = false;
 
     // The settings NetTexts lists, as typed.
     Sparse<Dialect::Feature> netTexts;
@@ -440,6 +441,8 @@ struct Cfg {
 
     // The player counts a host is opened for.
     Dialect::Range playerRange;
+
+    Dialect::Range dupRange;
 
     bool multiplayerSet = false;
 

@@ -665,3 +665,36 @@ TEST(Netgame, ACooperativeModeAPortLacksPlaysAsCoop) {
     EXPECT_EQ(played("chocolate-strife", GameType::Survival), GameType::Deathmatch) << "Strife has no co-op";
     EXPECT_EQ(played("uzdoom", GameType::Duel), GameType::Deathmatch);
 }
+
+TEST(Netgame, UzdoomPassesOnePasswordOnBothSides) {
+    MultiplayerSettings host = hosting(GameType::Coop, 2);
+    MultiplayerSettings joiner = joining("10.0.0.9");
+
+    for (MultiplayerSettings *each : {&host, &joiner}) {
+        each->noVerification = true;
+        each->setText(Dialect::Feature::password, "abc");
+        each->setText(Dialect::Feature::joinPassword, "unread");
+    }
+
+    EXPECT_EQ(argumentsOf("uzdoom", host), (Strings{"-host", "2", "-password", "abc", "-noverification"}));
+    EXPECT_EQ(argumentsOf("uzdoom", joiner), (Strings{"-join", "10.0.0.9", "-password", "abc"}));
+    EXPECT_EQ(argumentsOf("gzdoom", host), (Strings{"-host", "2"}));
+    EXPECT_EQ(argumentsOf("gzdoom", joiner), (Strings{"-join", "10.0.0.9"}));
+}
+
+TEST(Netgame, DuplicateTicsStayInsideTheLimitOfThePort) {
+    const auto tics = [](const char *file, const int typed) {
+        MultiplayerSettings mp = hosting(GameType::Coop, 2);
+
+        mp.dup = typed;
+
+        return argumentsOf(file, mp).back();
+    };
+
+    EXPECT_EQ(tics("uzdoom", 9), "3");
+    EXPECT_EQ(tics("uzdoom", 2), "2");
+    EXPECT_EQ(tics("gzdoom", 9), "5");
+    EXPECT_EQ(tics("zdoom", 9), "5");
+    EXPECT_EQ(tics("chocolate-doom", 9), "9");
+    EXPECT_EQ(tics("woof", 9), "9");
+}

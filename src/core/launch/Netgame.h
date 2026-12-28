@@ -62,6 +62,9 @@ inline constexpr Dialect::Features CLIENT_LEAVES_OUT =
 // it. 0 and below, which join, stay as they are.
 [[nodiscard]] int players(const MultiplayerSettings &mp, const Dialect::Traits &traits);
 
+// The -dup the port runs with, inside its limit. 0 passes none.
+[[nodiscard]] int dup(const MultiplayerSettings &mp, const Dialect::Traits &traits);
+
 // How many of those may play at once, or 0 for all.
 [[nodiscard]] int maxPlayers(const MultiplayerSettings &mp, const Dialect::Traits &traits);
 

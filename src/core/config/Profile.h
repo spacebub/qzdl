@@ -167,6 +167,9 @@ struct MultiplayerSettings {
     bool noBroadcast{false};
     bool upnp{false};
 
+    // Lets in players whose files differ. UZDoom only.
+    bool noVerification{false};
+
     int players{0};
 
     // How many of them may play at once. 0 for all.

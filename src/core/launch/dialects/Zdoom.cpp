@@ -65,7 +65,14 @@ constexpr Spelling hostUpTo(const int most) {
     return {hostPlayers, {"-host", {}, {}, Range{.least = 1, .most = most}}};
 }
 
-constexpr std::array UZDOOM_CHANGES = join(GZDOOM_CHANGES, std::to_array<Spelling>({hostUpTo(64)}));
+// Both sides of a UZDoom game pass the password alike.
+constexpr std::array UZDOOM_CHANGES = join(GZDOOM_CHANGES,
+                                           std::to_array<Spelling>({
+                                                   hostUpTo(64),
+                                                   {dup, {"-dup", {}, {}, Range{.least = 1, .most = 3}}},
+                                                   {password, {"-password"}},
+                                                   {clientPassword, {"-password"}},
+                                           }));
 
 // -host sets sv_maxclients, which stops at MAXPLAYERS.
 constexpr std::array ZANDRONUM_CHANGES = join(ZDOOM_28_CHANGES, std::to_array<Spelling>({CONNECT, hostUpTo(64)}));
@@ -97,7 +104,7 @@ constexpr Traits GZDOOM_TRAITS = defined({
 
 constexpr Traits UZDOOM_TRAITS = defined({
         .features = ZDOOM_FAMILY | teamPick | pistolStart | netgameFolder | coopPreset | dmflags3 | keepsCompatflags
-                    | GZDOOM_SAVES,
+                    | GZDOOM_SAVES | password | clientPassword | noVerification,
         .changes = UZDOOM_CHANGES,
         .addons = ZDOOM_ADDONS,
         .dialect = Dialect::uzdoom,
@@ -190,8 +197,13 @@ static_assert(std::ranges::all_of(GZDOOM_RELEASES.rows,
                                   }),
               "a release without a folder per game loads by path");
 
-// 5.0.0 drops -netmode, adds -coop, keeps netgame saves in a folder of their own and hosts up to 64.
-constexpr Era UZDOOM_4_14_3{.lacks = netgameFolder | coopPreset, .gains = netmode, .changes = GZDOOM_CHANGES};
+// 5.0.0 drops -netmode, adds -coop, -password and -noverification, keeps netgame saves in a folder of their own, hosts
+// up to 64 and duplicates up to 3 tics.
+constexpr Era UZDOOM_4_14_3{
+        .lacks = netgameFolder | coopPreset | password | clientPassword | noVerification,
+        .gains = netmode,
+        .changes = GZDOOM_CHANGES,
+};
 
 constexpr std::array UZDOOM_RANGES = std::to_array<VersionRange>({
         row("5.0.0", "5.0.0 and later", NEWEST),

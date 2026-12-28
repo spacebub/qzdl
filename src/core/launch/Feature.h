@@ -234,6 +234,9 @@ enum class Feature : std::uint8_t {
     clientPassword,
     clientJoinPassword,
 
+    // The host lets in players whose files differ.
+    noVerification,
+
     unlisted,
     noBroadcast,
     upnp,

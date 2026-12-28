@@ -137,7 +137,7 @@ void addCvar(std::vector<std::string> &args, const std::string &name, const std:
     args.push_back(value);
 }
 
-// Text that goes to a cvar as typed. Returns whether it went.
+// Text that goes to a cvar or a switch as typed. Returns whether it went.
 bool addText(std::vector<std::string> &args,
              const Dialect::Traits &traits,
              const Feature feature,
@@ -146,7 +146,13 @@ bool addText(std::vector<std::string> &args,
         return false;
     }
 
-    addCvar(args, std::string(Dialect::arg(traits, feature).name.substr(1)), value);
+    const std::string_view name = Dialect::arg(traits, feature).name;
+
+    if (!name.starts_with('+')) {
+        return Dialect::add(args, traits, feature, value);
+    }
+
+    addCvar(args, std::string(name.substr(1)), value);
 
     return true;
 }
@@ -160,6 +166,10 @@ void addServer(std::vector<std::string> &args, const MultiplayerSettings &mp, co
 
     if (addText(args, traits, Feature::joinPassword, mp.text(Feature::joinPassword))) {
         Dialect::add(args, traits, Feature::forceJoinPassword);
+    }
+
+    if (mp.noVerification) {
+        Dialect::add(args, traits, Feature::noVerification);
     }
 
     if (mp.unlisted) {
@@ -273,8 +283,8 @@ void addTuning(std::vector<std::string> &args, const MultiplayerSettings &mp, co
         Dialect::add(args, traits, Feature::netmode, std::to_string(mp.netmode));
     }
 
-    if (mp.dup != 0) {
-        Dialect::add(args, traits, Feature::dup, std::to_string(mp.dup));
+    if (const int tics = dup(mp, traits); tics > 0) {
+        Dialect::add(args, traits, Feature::dup, std::to_string(tics));
     }
 }
 
@@ -343,6 +353,10 @@ int players(const MultiplayerSettings &mp, const Dialect::Traits &traits) {
     const Dialect::Range limit = Dialect::arg(traits, Feature::hostPlayers).range;
 
     return mp.players > 0 && limit.least < limit.most ? std::clamp(mp.players, limit.least, limit.most) : mp.players;
+}
+
+int dup(const MultiplayerSettings &mp, const Dialect::Traits &traits) {
+    return std::clamp(mp.dup, 0, Dialect::arg(traits, Feature::dup).range.most);
 }
 
 int maxPlayers(const MultiplayerSettings &mp, const Dialect::Traits &traits) {

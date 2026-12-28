@@ -94,6 +94,7 @@ Profile full() {
     made.multiplayer.unlisted = true;
     made.multiplayer.noBroadcast = true;
     made.multiplayer.upnp = true;
+    made.multiplayer.noVerification = true;
 
     for (const NetTexts::Text &text : NetTexts::ALL) {
         made.multiplayer.setText(text.feature, std::string("typed ") + text.key);
