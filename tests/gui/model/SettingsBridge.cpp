@@ -80,6 +80,7 @@ TEST_F(SettingsBridgeTest, PushCopiesTheGeneralSettings) {
     made.general.profileConfigs = true;
     made.general.groupLibrary = true;
     made.general.groupAddons = true;
+    made.general.wideMode = true;
     made.general.gameEngine = "Woof";
     install(made);
 
@@ -92,6 +93,7 @@ TEST_F(SettingsBridgeTest, PushCopiesTheGeneralSettings) {
     EXPECT_TRUE(cfg().profileConfigs);
     EXPECT_TRUE(cfg().groupLibrary);
     EXPECT_TRUE(cfg().groupAddons);
+    EXPECT_TRUE(cfg().wideMode);
     EXPECT_EQ(cfg().gameEngine, "Woof");
 }
 
@@ -233,6 +235,21 @@ TEST_F(SettingsBridgeTest, GroupingIsWrittenPushedAndSavedForEachList) {
 
     EXPECT_TRUE(saved().general.groupLibrary);
     EXPECT_TRUE(saved().general.groupAddons);
+}
+
+TEST_F(SettingsBridgeTest, WideModeIsOffUntilSetThenWrittenPushedAndSaved) {
+    install(model::world(1));
+
+    EXPECT_FALSE(cfg().wideMode);
+
+    settings().setWideMode(true);
+
+    EXPECT_TRUE(config().general.wideMode);
+    EXPECT_TRUE(cfg().wideMode);
+
+    settle();
+
+    EXPECT_TRUE(saved().general.wideMode);
 }
 
 TEST_F(SettingsBridgeTest, TheStartViewIsWrittenPushedAndSaved) {

@@ -39,6 +39,10 @@ constexpr double art = 138.0;
 
 constexpr double step = 8.0;
 
+// Coarse steps add up over many columns and leave a gap at the right edge. Finer ones rebuild the cards more often
+// while the window is resized.
+constexpr double wideStep = 4.0;
+
 constexpr double rowHeight = art + 94.0;
 
 constexpr double settling = 0.19;
@@ -46,14 +50,14 @@ constexpr double settling = 0.19;
 constexpr double dragSlack = 6.0;
 constexpr double shelfTop = 10.0;
 
-inline ttk::ReorderGrid::Metrics shelfMetrics() {
+inline ttk::ReorderGrid::Metrics shelfMetrics(const bool wide = false) {
     return {
             .bleed = ttk::Theme::bleed,
             .gutter = ttk::Theme::gutter,
             .top = shelfTop,
             .narrowest = width,
             .row_height = rowHeight,
-            .step = step,
+            .step = wide ? wideStep : step,
             .header = Band::STRIP,
     };
 }

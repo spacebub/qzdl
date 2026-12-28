@@ -228,6 +228,8 @@ void byDefault(Profile &profile, const std::initializer_list<Switch> which) {
 // Fields an older format lacks read as their default.
 void withoutWhatItLacked(Config &want, const int version) {
     if (version < 12) {
+        want.general.wideMode = false;
+
         for (Profile &profile : want.profiles) {
             MultiplayerSettings &mp = profile.multiplayer;
             const std::string frags = mp.text(Dialect::Feature::fragLimit);
@@ -859,6 +861,7 @@ TEST_F(VersionsUpgrade, TheCurrentSampleLoadsTheValuesItSpells) {
     EXPECT_TRUE(got.general.groupAddons);
     EXPECT_TRUE(got.general.fileBrowser);
     EXPECT_TRUE(got.general.fileBrowserOpen);
+    EXPECT_TRUE(got.general.wideMode);
     EXPECT_EQ(got.profileGroups,
               (std::vector<Group>{{.id = 1, .name = "Megawads", .collapsed = false},
                                   {.id = 2, .name = "Speedruns", .collapsed = true}}));

@@ -143,6 +143,7 @@ private:
     // Declared last of the services, so every reference in it is already built.
     Reach _reach;
 
+    components::Frame *_frame = nullptr;
     components::TitleBar *_bar = nullptr;
     pages::LibraryPage *_library = nullptr;
     pages::ProfilePage *_profile = nullptr;

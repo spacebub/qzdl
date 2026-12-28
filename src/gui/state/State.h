@@ -520,6 +520,7 @@ struct Cfg {
     bool groupAddons = false;
     bool fileBrowser = false;
     std::string fileBrowserFolder;
+    bool wideMode = false;
 
     // Filtered in C++, so the shelf can lay out by counting.
     std::string filter;

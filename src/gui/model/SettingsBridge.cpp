@@ -46,6 +46,7 @@ void SettingsBridge::push() const {
     state.groupAddons = general.groupAddons;
     state.fileBrowser = general.fileBrowser;
     state.fileBrowserFolder = general.fileBrowserFolder;
+    state.wideMode = general.wideMode;
 
 #ifdef _WIN32
     state.zdlAssociated = Association::held();
@@ -173,6 +174,13 @@ void SettingsBridge::setFileBrowserFolder(const std::string &value) const {
     _hub->scheduleSave();
     push();
     _hub->scheduleBrowse();
+}
+
+void SettingsBridge::setWideMode(const bool value) const {
+    config().general.wideMode = value;
+
+    _hub->scheduleSave();
+    push();
 }
 
 void SettingsBridge::setPortableWanted(const bool value) const {

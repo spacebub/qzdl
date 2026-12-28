@@ -18,10 +18,12 @@
 #include <algorithm>
 
 #include "ttk/draw/Theme.h"
+#include "ttk/toolkit/Root.h"
 
 #include "gui/components/Frame.h"
 #include "gui/components/LogDock.h"
 #include "gui/components/TitleBar.h"
+#include "gui/state/State.h"
 
 using namespace ttk;
 
@@ -33,13 +35,21 @@ constexpr double PAGE_WIDTH = 1180.0;
 
 }
 
+void Frame::sync() {
+    if (const bool wide = State::get().cfg.wideMode; wide != _wide) {
+        _wide = wide;
+
+        root()->relayout();
+    }
+}
+
 void Frame::arrange(Typeface &type) {
     const double width = _box.w;
     const double height = _box.h;
 
     _bar->place(BLRect{_box.x, _box.y, width, Theme::barHeight}, type);
 
-    const double page = std::min(width - (Theme::pageMargin * 2.0), PAGE_WIDTH);
+    const double page = std::min(width - (Theme::pageMargin * 2.0), _wide ? width : PAGE_WIDTH);
     const double dock = _dock->wanted(type, page - (Theme::bleed * 2.0), height);
     const double top = _box.y + Theme::barHeight + Theme::pageTop;
     const double room = _box.y + height - top - (dock > 0.0 ? dock + 20.0 : Theme::pageMargin);

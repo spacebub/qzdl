@@ -31,10 +31,14 @@ public:
 
     void arrange(ttk::Typeface &type) override;
 
+    void sync();
+
 private:
     TitleBar *_bar;
     Widget *_pages;
     LogDock *_dock;
+
+    bool _wide = false;
 };
 
 }

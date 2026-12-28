@@ -11,6 +11,7 @@
 - Passwords can be set for joining a Zandronum or Skulltag server
 - UZDoom 5.0.0 and later can host and join with a password, and a host can let in players whose files differ
 - Multiplayer passwords are kept as plain text and show in the command line
+- Wide mode in Settings lets pages use the full width of the window (#20)
 
 ### Changed
 

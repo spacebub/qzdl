@@ -987,6 +987,36 @@ TEST_F(LibraryPageTest, AScaledShelfScrollsLikeAWholeRepaint) {
     }
 }
 
+TEST_F(LibraryPageTest, WideModeFitsMoreCardsInARowAndFillsIt) {
+    load(paging::world(12));
+    canvas().resize(1920, 1080);
+    rig().turn();
+
+    const auto row = [this] {
+        std::vector<LibraryCard *> first = cards();
+
+        std::erase_if(first, [top = first.front()->box().y](const LibraryCard *card) { return card->box().y != top; });
+
+        return first;
+    };
+
+    EXPECT_EQ(row().size(), 4U);
+
+    rig().config().settings().setWideMode(true);
+    rig().turn();
+
+    const std::vector<LibraryCard *> wide = row();
+    const BLRect last = wide.back()->box();
+
+    EXPECT_EQ(wide.size(), 7U);
+    EXPECT_NEAR(last.x + last.w, page().box().x + page().box().w - ttk::Theme::bleed, 7.0 * Cards::wideStep);
+
+    rig().config().settings().setWideMode(false);
+    rig().turn();
+
+    EXPECT_EQ(row().size(), 4U);
+}
+
 TEST_F(LibraryPageTest, AShortShelfDoesNotScroll) {
     load(paging::world(2));
     rig().ready();

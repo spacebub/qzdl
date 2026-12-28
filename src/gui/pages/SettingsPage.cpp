@@ -213,7 +213,16 @@ SettingsPage::SettingsPage(Reach *reach) : _reach(reach), _mark(Mark::of(128)) {
 
     inside->append(std::make_unique<Rule>());
 
-    Box *opens = inside->append(Box::row());
+    Box *window = inside->append(std::make_unique<Pair>(560.0));
+
+    window->spacing(Theme::gutter)->cross(Box::Place::Centre);
+
+    _wideMode = window->append(std::make_unique<Toggle>(
+            "Wide mode", [this](const bool on) { _reach->config.settings().setWideMode(on); }));
+
+    _wideMode->hint = "Pages use the full width of the window";
+
+    Box *opens = window->append(Box::row());
 
     opens->spacing(12.0)->cross(Box::Place::Centre);
     opens->fixedHeight = Theme::control;
@@ -449,6 +458,8 @@ void SettingsPage::sync() {
     if (_fileBrowserFolder->text() != cfg.fileBrowserFolder) {
         _fileBrowserFolder->set_text(cfg.fileBrowserFolder);
     }
+
+    _wideMode->set_checked(cfg.wideMode);
 
     _portable->set_checked(cfg.portableWanted);
     _pending->set_visible(cfg.portableWanted != cfg.portableRunning);

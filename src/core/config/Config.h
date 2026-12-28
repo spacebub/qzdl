@@ -111,6 +111,8 @@ struct GeneralSettings {
     // Listed for every profile without a folder of its own.
     std::string fileBrowserFolder;
 
+    bool wideMode{false};
+
     StartView startView{ConfigDefaults::START_VIEW};
 
     // Engine for games launched from the library. Empty uses the engine of the open profile.

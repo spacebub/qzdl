@@ -17,6 +17,7 @@
     "fileBrowser": false,
     "fileBrowserFolder": "",
     "fileBrowserOpen": false,
+    "wideMode": false,
     "startView": "profiles",
     "gamePort": "",
     "theme": "system",

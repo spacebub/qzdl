@@ -43,6 +43,7 @@ public:
     void setGroupAddons(bool value) const;
     void setFileBrowser(bool value) const;
     void setFileBrowserFolder(const std::string &value) const;
+    void setWideMode(bool value) const;
     void setPortableWanted(bool value) const;
 
     void clearEverything() const;

@@ -163,6 +163,7 @@ public:
 
     // The shelf owns the grid, so the scroller moves it.
     double natural_height(Typeface & /*type*/, const double width) override {
+        _view->_reorder.set_metrics(metrics());
         _view->_reorder.set_row_height(rowHeight());
         _view->_reorder.measure(width);
 
@@ -331,7 +332,7 @@ ReorderGrid::Metrics EnginesPage::metrics() {
             .top = TOP,
             .narrowest = NARROWEST,
             .row_height = INSTALLED_ROW,
-            .step = Cards::step,
+            .step = State::get().cfg.wideMode ? Cards::wideStep : Cards::step,
             .header = 0.0,
     };
 }

@@ -87,6 +87,7 @@ inline constexpr const char *GROUP_ADDONS = "groupAddons";
 inline constexpr const char *FILE_BROWSER = "fileBrowser";
 inline constexpr const char *FILE_BROWSER_FOLDER = "fileBrowserFolder";
 inline constexpr const char *FILE_BROWSER_OPEN = "fileBrowserOpen";
+inline constexpr const char *WIDE_MODE = "wideMode";
 inline constexpr const char *START_VIEW = "startView";
 inline constexpr const char *GAME_PORT = "gamePort";
 inline constexpr const char *THEME = "theme";

@@ -93,6 +93,7 @@ public:
     // The shelf owns the grid: the scroller asks it how tall the cards come to and
     // then places it, which is what makes a wheel or a dragged bar move them.
     double natural_height(Typeface & /*type*/, const double width) override {
+        _view->_reorder.set_metrics(Cards::shelfMetrics(State::get().cfg.wideMode));
         _view->_reorder.measure(width);
         _view->measureLifts();
 

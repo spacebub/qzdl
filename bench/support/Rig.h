@@ -149,6 +149,7 @@ private:
 
     Reach _reach;
 
+    components::Frame *_frame = nullptr;
     components::TitleBar *_bar = nullptr;
     components::LogDock *_logs = nullptr;
     ttk::Widget *_pages = nullptr;

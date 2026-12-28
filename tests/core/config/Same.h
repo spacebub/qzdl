@@ -124,6 +124,7 @@ inline void general(const GeneralSettings &got, const GeneralSettings &want) {
     EXPECT_EQ(got.fileBrowser, want.fileBrowser);
     EXPECT_EQ(got.fileBrowserFolder, want.fileBrowserFolder);
     EXPECT_EQ(got.fileBrowserOpen, want.fileBrowserOpen);
+    EXPECT_EQ(got.wideMode, want.wideMode);
     EXPECT_EQ(got.startView, want.startView);
     EXPECT_EQ(got.gameEngine, want.gameEngine);
     EXPECT_EQ(got.theme, want.theme);

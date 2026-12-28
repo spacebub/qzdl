@@ -241,6 +241,8 @@ void readGeneral(yyjson_val *obj, GeneralSettings &general) {
             general.fileBrowserFolder = Json::as_string(val);
         } else if (key == ConfigKey::FILE_BROWSER_OPEN) {
             general.fileBrowserOpen = Json::as_bool(val);
+        } else if (key == ConfigKey::WIDE_MODE) {
+            general.wideMode = Json::as_bool(val);
         } else if (key == ConfigKey::START_VIEW) {
             general.startView = Json::as_string(val, StartViewText::PROFILES) == StartViewText::GAMES
                                         ? StartView::Games
@@ -591,6 +593,7 @@ bool Config::save(const std::filesystem::path &path, std::string *error) const {
     put.field(gen, ConfigKey::FILE_BROWSER, general.fileBrowser, fresh.fileBrowser);
     put.field(gen, ConfigKey::FILE_BROWSER_FOLDER, general.fileBrowserFolder, fresh.fileBrowserFolder);
     put.field(gen, ConfigKey::FILE_BROWSER_OPEN, general.fileBrowserOpen, fresh.fileBrowserOpen);
+    put.field(gen, ConfigKey::WIDE_MODE, general.wideMode, fresh.wideMode);
 
     if (general.startView != fresh.startView) {
         builder.add_string(gen,

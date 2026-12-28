@@ -134,6 +134,30 @@ TEST_F(FrameTest, ClosingTheLastRunGivesThePageItsRoomBack) {
     EXPECT_DOUBLE_EQ(rig().library().box().h, 800.0 - 76.0 - ttk::Theme::pageMargin);
 }
 
+TEST_F(FrameTest, WideModeGivesThePageAndTheDockTheWholeWindowAtOnce) {
+    canvas().resize(1920, 1080);
+    dock();
+    fold();
+    canvas().full();
+
+    const auto width = [this](const bool wide, const double page) {
+        rig().config().settings().setWideMode(wide);
+        rig().turn();
+
+        const double left = (1920.0 - page) / 2.0;
+
+        expectBox(rig().library().box(), left, 76.0, page, 1080.0 - 76.0 - STRIP - 20.0);
+        expectBox(rig().logs().box(), left + 16.0, 1080.0 - STRIP - 12.0, page - 32.0, STRIP);
+
+        const parts::Ink off = parts::mismatch(canvas());
+
+        EXPECT_EQ(off.pixels, 0U) << off;
+    };
+
+    width(true, 1876.0);
+    width(false, 1180.0);
+}
+
 TEST_F(FrameTest, OpeningTheDockRepaintsLikeAFullFrame) {
     rig().turn();
     canvas().full();

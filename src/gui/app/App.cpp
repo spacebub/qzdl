@@ -371,11 +371,11 @@ void App::build() {
     _pages = pages.get();
     _logs = logs.get();
 
-    components::Frame *frame = root.content()->append(std::make_unique<components::Frame>(_bar, _pages, _logs));
+    _frame = root.content()->append(std::make_unique<components::Frame>(_bar, _pages, _logs));
 
-    frame->add(std::move(bar));
-    frame->add(std::move(pages));
-    frame->add(std::move(logs));
+    _frame->add(std::move(bar));
+    _frame->add(std::move(pages));
+    _frame->add(std::move(logs));
 
     _library = _pages->append(std::make_unique<pages::LibraryPage>(&_reach));
 
@@ -480,6 +480,7 @@ void App::sync() {
 
     views::syncAll(
             views::Tree{
+                    .frame = _frame,
                     .bar = _bar,
                     .logs = _logs,
                     .dialogs = _dialogs,

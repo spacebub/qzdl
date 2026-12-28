@@ -274,6 +274,7 @@ void Rig::sync() {
 
     views::syncAll(
             views::Tree{
+                    .frame = _frame,
                     .bar = _bar,
                     .logs = _logs,
                     .dialogs = _dialogs,

@@ -45,6 +45,7 @@ protected:
 
     views::Tree tree() {
         return views::Tree{
+                .frame = &rig().frame(),
                 .bar = &rig().bar(),
                 .logs = &rig().logs(),
                 .dialogs = &rig().dialogs(),

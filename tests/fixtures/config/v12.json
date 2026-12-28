@@ -17,6 +17,7 @@
     "fileBrowser": true,
     "fileBrowserFolder": "/maps",
     "fileBrowserOpen": true,
+    "wideMode": true,
     "startView": "games",
     "gamePort": "GZDoom 4.14",
     "theme": "dark",

@@ -18,6 +18,7 @@
 
 #include "ttk/dialogs/DialogLayer.h"
 
+#include "gui/components/Frame.h"
 #include "gui/components/LogDock.h"
 #include "gui/components/TitleBar.h"
 #include "gui/pages/EnginesPage.h"
@@ -32,6 +33,7 @@
 namespace views {
 
 struct Tree {
+    components::Frame *frame = nullptr;
     components::TitleBar *bar = nullptr;
     components::LogDock *logs = nullptr;
     ttk::DialogLayer *dialogs = nullptr;
@@ -45,6 +47,7 @@ struct Tree {
 };
 
 inline void syncAll(const Tree &tree, const State::Page page) {
+    tree.frame->sync();
     tree.dialogs->sync();
     tree.bar->sync();
     tree.logs->sync();

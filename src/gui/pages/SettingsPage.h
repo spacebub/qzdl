@@ -68,6 +68,7 @@ private:
     ttk::Toggle *_groupAddons = nullptr;
     ttk::Toggle *_fileBrowser = nullptr;
     ttk::Field *_fileBrowserFolder = nullptr;
+    ttk::Toggle *_wideMode = nullptr;
     ttk::Toggle *_portable = nullptr;
     ttk::Label *_pending = nullptr;
 
