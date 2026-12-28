@@ -447,6 +447,42 @@ TEST_F(BrowserBandTest, TheBandSlidesWithoutALayout) {
     EXPECT_EQ(off.pixels, 0U) << off;
 }
 
+TEST_F(BrowserBandTest, EveryFrameOfASlideLooksLikeAFullOne) {
+    std::vector<std::string> more;
+
+    more.reserve(9);
+
+    for (int at = 0; at < 9; ++at) {
+        more.push_back("sub/" + std::to_string(at) + ".wad");
+    }
+
+    make(true, more);
+
+    const auto follow = [this](const std::string &what) {
+        for (int frame = 0; frame < 16; ++frame) {
+            screen().run(1);
+
+            const parts::Ink off = parts::mismatch(screen());
+
+            EXPECT_EQ(off.pixels, 0U) << what << " frame " << frame << ' ' << off;
+        }
+
+        sync();
+    };
+
+    clickRow(0);
+    follow("folder opens");
+    rows().scroll_to(ROW / 2.0);
+    clickRow(0);
+    follow("folder folds");
+
+    for (const std::string what : {"band folds", "band opens"}) {
+        parts::click(ui(), band().box().x + 60.0, band().box().y + 15.0);
+        sync();
+        follow(what);
+    }
+}
+
 TEST_F(BrowserBandTest, TheRowsGoOnceTheBandHasSlidShutAndComeBackWhenItOpens) {
     make();
     parts::click(ui(), band().box().x + 60.0, band().box().y + 15.0);

@@ -127,7 +127,8 @@ public:
         // A carry into or out of the last group moves the tile after it.
         const BLRect adder = _view->adderBox();
 
-        if (const BLRect was{_adder.x + alongX, _adder.y + alongY, _adder.w, _adder.h}; was != adder) {
+        if (const BLRect was{_adder.x + alongX, _adder.y + alongY, _adder.w, _adder.h};
+            was != adder && !_view->_sliding) {
             invalidate(was);
             invalidate(adder);
         }
@@ -177,7 +178,8 @@ public:
                     cell.x + card->carryX + card->slide_x(), cell.y + card->carryY + card->slide_y(), cell.w, cell.h};
 
             // Only what moved is repainted. A drag redraws two cards, not a page.
-            if (was.x + alongX != now.x || was.y + alongY != now.y || was.w != now.w || was.h != now.h) {
+            if (!_view->_sliding
+                && (was.x + alongX != now.x || was.y + alongY != now.y || was.w != now.w || was.h != now.h)) {
                 card->invalidate(components::LibraryCard::spread(was));
                 card->invalidate(components::LibraryCard::spread(now));
             }
@@ -308,6 +310,14 @@ public:
         });
     }
 
+protected:
+    // The cards, the bands and the adder repaint where they moved, so a shelf that only grew has nothing to add.
+    void repaint_moved(const BLRect &was) const override {
+        if (was.x != _box.x || was.y != _box.y || was.w != _box.w) {
+            Widget::repaint_moved(was);
+        }
+    }
+
 private:
     static bool inside(const BLRect &box, const Pointer &at) {
         return at.x >= box.x && at.x < box.x + box.w && at.y >= box.y && at.y < box.y + box.h;
@@ -342,7 +352,7 @@ private:
             const BLRect was{_bands[band].x + alongX, _bands[band].y + alongY, _bands[band].w, _bands[band].h};
             const BLRect now = _view->bandBox(band);
 
-            if (was != now || std::cmp_equal(band, lit) != std::cmp_equal(band, _litDrawn)) {
+            if (!_view->_sliding && (was != now || std::cmp_equal(band, lit) != std::cmp_equal(band, _litDrawn))) {
                 invalidate(was);
                 invalidate(now);
             }
@@ -527,7 +537,6 @@ void LibraryPage::land() {
     }
 
     wake();
-    invalidate();
 }
 
 void LibraryPage::settle(const double now) {
@@ -796,6 +805,15 @@ void LibraryPage::sync() {
         return;
     }
 
+    const std::vector<State::Section> &sections = onProfiles ? cfg.shelfProfileSections : cfg.shelfGameSections;
+
+    // A fold or a drop keeps the look of the bands, and the cards and the adder repaint themselves.
+    const bool steady =
+            !_cards.empty() && mark.shelf == _mark.shelf && mark.paths == _mark.paths
+            && std::ranges::equal(sections, _sections, [](const State::Section &one, const State::Section &two) {
+                   return one.group == two.group && one.caption == two.caption && one.count == two.count;
+               });
+
     _mark = mark;
     _runRev = State::get().runs.rev;
 
@@ -803,7 +821,7 @@ void LibraryPage::sync() {
     // follows it.
     _reorder.landed();
 
-    _sections = onProfiles ? cfg.shelfProfileSections : cfg.shelfGameSections;
+    _sections = sections;
 
     std::vector<ReorderGrid::Section> runs;
 
@@ -871,6 +889,8 @@ void LibraryPage::sync() {
             buildGame(card, cfg.shelfGames[index], static_cast<int>(index));
         }
 
+        card->refresh();
+
         _cards.push_back(card);
         _keys.push_back(std::move(key));
     }
@@ -904,7 +924,9 @@ void LibraryPage::sync() {
         }
     }
 
-    if (root() != nullptr) {
+    if (root() != nullptr && steady && !_cards.empty()) {
+        root()->reflow();
+    } else if (root() != nullptr) {
         root()->relayout();
     }
 }
@@ -925,11 +947,15 @@ double LibraryPage::body(const size_t section) const {
     return _reorder.rows_for(at.collapsed ? 0 : at.count) * (Cards::rowHeight + Theme::gutter);
 }
 
+double LibraryPage::height(const size_t section) const {
+    return _folds.height(_sections[section].group, _sections[section].collapsed, body(section));
+}
+
 void LibraryPage::measureLifts() {
     _lifts.assign(_sections.size() + 1, 0.0);
 
     for (size_t section = 0; section < _sections.size() && !_folds.empty(); ++section) {
-        _lifts[section + 1] = _lifts[section] + (body(section) * (1.0 - shown(section)));
+        _lifts[section + 1] = _lifts[section] + body(section) - height(section);
     }
 }
 
@@ -945,7 +971,7 @@ int LibraryPage::sectionOf(const int index) const {
 BLRect LibraryPage::bodyBox(const size_t section) const {
     const double top = bandBox(section).y + Band::LINE;
 
-    return BLRect{_grid->box().x, top, _grid->box().w, Band::STRIP - Band::LINE + (body(section) * shown(section))};
+    return BLRect{_grid->box().x, top, _grid->box().w, Band::STRIP - Band::LINE + height(section)};
 }
 
 int LibraryPage::litBand() const {
@@ -1097,18 +1123,49 @@ bool LibraryPage::drop_files(const std::vector<std::string> &paths, const Pointe
     return true;
 }
 
+bool LibraryPage::slide(const double now) {
+    const auto at = static_cast<size_t>(std::ranges::find(_sections, _folds.only(), &State::Section::group)
+                                        - _sections.begin());
+    const bool alone = at < _sections.size() && !_reorder.dragging()
+                       && std::ranges::none_of(_cards, &components::LibraryCard::sliding);
+    const auto end = [this, at] {
+        const BLRect box = bodyBox(at);
+
+        return box.y + box.h;
+    };
+
+    const double was = alone ? end() : 0.0;
+    const double from = _scroll->offset();
+    const bool folding = _folds.advance(now);
+
+    // The shelf grows or shrinks with the slide. Only the scroller lays out again, not the window.
+    _sliding = true;
+    _scroll->arrange(root()->type());
+    _sliding = false;
+
+    if (!alone) {
+        _grid->invalidate();
+
+        return folding;
+    }
+
+    const double is = end();
+
+    Band::shift(*_grid, _scroll->box(), std::min(was, is), from - _scroll->offset(), is - was);
+    _grid->invalidate(bandBox(at));
+
+    return folding;
+}
+
 bool LibraryPage::advance(const double now) {
     settle(now);
 
-    const bool sliding = !_folds.empty();
-    const bool folding = _folds.advance(now);
+    bool folding = false;
 
-    // A slide moves every section below it and the shelf grows or shrinks with it. Only the scroller lays out again,
-    // since a window relayout repaints the whole window. Otherwise the shelf repaints what actually moved.
-    if (sliding && root() != nullptr) {
-        _grid->invalidate();
-        _scroll->arrange(root()->type());
+    if (root() != nullptr && !_folds.empty()) {
+        folding = slide(now);
     } else if (root() != nullptr) {
+        // The shelf repaints what actually moved.
         _grid->arrange(root()->type());
     }
 

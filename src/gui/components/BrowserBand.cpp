@@ -24,6 +24,7 @@
 #include <vector>
 
 #include "ttk/draw/Glyphs.h"
+#include "ttk/draw/Pixels.h"
 #include "ttk/draw/Theme.h"
 #include "ttk/draw/Typeface.h"
 #include "ttk/toolkit/Root.h"
@@ -173,7 +174,7 @@ std::vector<BrowserRows::Cut> BrowserRows::cuts() const {
         out.push_back(Cut{
                 .line = static_cast<size_t>(line - state.shown.begin()),
                 .lines = lines,
-                .hidden = static_cast<double>(lines) * ROW * (1.0 - open),
+                .hidden = Pixels::nearest(static_cast<double>(lines) * ROW * (1.0 - open)),
         });
     });
 
@@ -493,14 +494,36 @@ bool BrowserRows::key(const Key &pressed) {
 
 bool BrowserRows::advance(const double now) {
     const bool gliding = Scroll::advance(now);
-    const bool folding = _folds.advance(now);
-
-    if (!_folds.empty()) {
-        fitReach();
-        invalidate();
-    }
+    const bool folding = !_folds.empty() && slide(now);
 
     return gliding || folding;
+}
+
+bool BrowserRows::slide(const double now) {
+    const std::vector<Cut> sliding = cuts();
+    const bool alone = _folds.only() >= 0 && sliding.size() == 1;
+    const double wide = rowEnd();
+    const double from = offset();
+    const double tall = reach();
+    const bool folding = _folds.advance(now);
+
+    fitReach();
+
+    if (!alone || rowEnd() != wide) {
+        invalidate();
+
+        return folding;
+    }
+
+    const BLRect folder{_box.x, _box.y - offset() + (static_cast<double>(sliding[0].line) * ROW), _box.w, ROW};
+    const double above = from - offset();
+
+    // Short of the scroll bar, which does not move with the lines.
+    Band::shift(*this, BLRect{_box.x, _box.y, wide - _box.x, _box.h}, folder.y + ROW, above, above + reach() - tall);
+    invalidate(folder, _box);
+    invalidate(BLRect{wide, _box.y, _box.x + _box.w - wide, _box.h});
+
+    return folding;
 }
 
 void BrowserRows::apply(const int flipped) const {
@@ -538,7 +561,7 @@ double BrowserRows::rowEnd() const {
     return _box.x + _box.w - (scrollable() ? Theme::lane : 0.0);
 }
 
-BrowserBand::BrowserBand(Reach *reach) : _reach(reach) {
+BrowserBand::BrowserBand(Reach *reach, std::function<void()> slid) : _reach(reach), _slid(std::move(slid)) {
     _takesPointer = true;
 
     _filter = append(std::make_unique<Field>(
@@ -682,13 +705,11 @@ bool BrowserBand::advance(const double now) {
     _slide.advance(now);
     _rows->set_visible(State::get().browser.open || _slide.value() > 0.0F);
 
-    // The split under the add-on list moves with the slide. The window is laid out once it ends, which matches the
-    // pointer again.
-    if (root() != nullptr && _slide.live()) {
-        parent()->place(parent()->box(), root()->type());
-        parent()->invalidate();
-    } else if (root() != nullptr) {
-        root()->relayout();
+    _slid();
+
+    // The end of the slide matches the pointer again.
+    if (!_slide.live() && root() != nullptr) {
+        root()->reflow();
     }
 
     if (!_slide.live() && !State::get().browser.open) {

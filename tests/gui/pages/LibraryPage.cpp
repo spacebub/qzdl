@@ -1413,6 +1413,100 @@ TEST_F(LibraryPageTest, AFoldSlidesTheCardsShutThenFoldsTheGroup) {
     EXPECT_TRUE(canvas().matchesFull());
 }
 
+// Scrolled down, the shelf also moves by what a fold takes from its height.
+TEST_F(LibraryPageTest, EveryFrameOfAFoldLooksLikeAFullOneAndRepaintsOnlyPart) {
+    load(shelved());
+    rig().ready();
+
+    ttk::Scroll *scroll = paging::all<ttk::Scroll>(&page()).front();
+
+    for (const bool ending : {false, true}) {
+        for (int turn = 0; turn < 2; ++turn) {
+            scroll->scroll_to(ending ? scroll->reach() : 0.0);
+            canvas().frame();
+
+            // The first group, by the band above the second when it is folded or scrolled away.
+            const LibraryCard *alpha = cards()[config().profileGroups.front().collapsed ? 0 : 2];
+            const BLPoint band = ending ? bandAbove(alpha) : bandAbove(cards().front());
+            const BLPoint at{band.x, turn == 1 && !ending ? band.y - Band::STRIP - 4.0 : band.y};
+
+            paging::click(rig().ui(), at.x, at.y);
+            rig().turn();
+
+            for (int frame = 0; frame < 16; ++frame) {
+                const std::size_t painted = canvas().run(1);
+
+                const parts::Ink off = parts::mismatch(canvas());
+
+                EXPECT_EQ(off.pixels, 0U) << "frame " << frame << " of turn " << turn << ' ' << off;
+                EXPECT_LT(painted, static_cast<std::size_t>(scroll->box().w * scroll->box().h)) << "frame " << frame;
+            }
+
+            rig().turn();
+        }
+    }
+}
+
+// The filter opens every group. With every card matching, nothing on the shelf changes but the arrow and the cards.
+TEST_F(LibraryPageTest, TheArrowOfAFoldedGroupTurnsWhenAFilterOpensIt) {
+    canvas().resize(1280, 1600);
+
+    for (size_t folded = 0; folded < 3; ++folded) {
+        Config made = shelved();
+
+        for (Profile &profile : made.profiles) {
+            profile.name += " doom";
+        }
+
+        for (size_t at = 0; at < made.profileGroups.size(); ++at) {
+            made.profileGroups[at].collapsed = at == folded;
+        }
+
+        load(std::move(made));
+        rig().ready();
+        canvas().full();
+
+        for (const std::string text : {"doom", ""}) {
+            rig().config().library().setFilter(text);
+            rig().turn();
+
+            const parts::Ink off = parts::mismatch(canvas());
+
+            EXPECT_EQ(off.pixels, 0U) << folded << " \"" << text << "\" " << off;
+        }
+    }
+}
+
+TEST_F(LibraryPageTest, ADroppedCardRepaintsOnlyWhatMoved) {
+    load(paging::world(6));
+    rig().ready();
+
+    const LibraryCard *first = cards().front();
+    const BLRect to = cards()[1]->box();
+    const double x = first->box().x + (first->box().w / 2.0);
+    const double y = first->box().y + 40.0;
+
+    rig().ui().motion(x, y);
+    rig().ui().press(ttk::Pointer{.x = x, .y = y});
+
+    for (int step = 1; step <= 10; ++step) {
+        rig().ui().motion(x + ((to.x - first->box().x) * step / 10.0), y);
+        canvas().run(1);
+    }
+
+    canvas().run(10);
+
+    const std::vector<std::string> was = titles();
+
+    rig().ui().release(ttk::Pointer{.x = x + to.x - first->box().x, .y = y});
+
+    const std::size_t painted = rig().turn();
+
+    EXPECT_NE(titles(), was);
+    EXPECT_LT(painted, static_cast<std::size_t>(page().box().w * page().box().h / 2.0));
+    EXPECT_TRUE(canvas().matchesFull());
+}
+
 TEST_F(LibraryPageTest, ACardPutBackInItsGroupWritesNothing) {
     load(shelved());
     rig().ready();

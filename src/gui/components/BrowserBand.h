@@ -17,6 +17,7 @@
 #pragma once
 
 #include <cstddef>
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -72,6 +73,9 @@ private:
 
     [[nodiscard]] std::vector<Cut> cuts() const;
 
+    // Runs the slides on. Moves the lines under a folder sliding alone, and repaints the rows for anything else.
+    bool slide(double now);
+
     [[nodiscard]] static double top(size_t line, const std::vector<Cut> &cuts);
 
     // The line shown at content height `into`, or -1.
@@ -123,7 +127,10 @@ private:
 // The file browser under the add-on list: a folding header with a filter and a menu, over the rows.
 class BrowserBand : public ttk::Widget {
 public:
-    explicit BrowserBand(Reach *reach);
+    // `slid` lays the band out for each step of a slide.
+    BrowserBand(Reach *reach, std::function<void()> slid);
+
+    [[nodiscard]] const BrowserRows &rows() const { return *_rows; }
 
     // How far the band is open, from 0 folded to 1.
     [[nodiscard]] float shown() const { return _slide.value(); }
@@ -153,6 +160,7 @@ private:
     void showMenu();
 
     Reach *_reach;
+    std::function<void()> _slid;
 
     ttk::Field *_filter = nullptr;
     BrowserRows *_rows = nullptr;

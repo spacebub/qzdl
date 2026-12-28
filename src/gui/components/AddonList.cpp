@@ -764,7 +764,7 @@ void AddonList::clickHeader(const int line, const Pointer &at) {
 
 bool AddonList::advance(const double now) {
     const bool gliding = Scroll::advance(now);
-    const bool folding = _folds.advance(now);
+    const bool folding = !_folds.empty() && slide(now);
 
     _carryY.advance(now);
 
@@ -772,11 +772,10 @@ bool AddonList::advance(const double now) {
         edgeScroll(now);
     }
 
-    if (!_folds.empty()) {
-        fitReach();
+    // A carried row and the drop mark stay put while the lines move under them.
+    if (_carrying >= 0 || _filesOver) {
+        invalidate();
     }
-
-    invalidate();
 
     if (_landing > 0.0 && now >= _landing) {
         land();
@@ -785,6 +784,39 @@ bool AddonList::advance(const double now) {
     }
 
     return gliding || folding || _carryY.live() || _landing > 0.0 || _dragging;
+}
+
+bool AddonList::slide(const double now) {
+    const std::vector<State::Section> &sections = State::get().cfg.fileSections;
+    const auto at = std::ranges::find(sections, _folds.only(), &State::Section::group) - sections.begin();
+    const bool alone = std::cmp_less(at, sections.size());
+    const auto end = [&] {
+        const BLRect box = groupBox(static_cast<int>(at), _box.y - offset(), 0.0);
+
+        return box.y + box.h;
+    };
+
+    const double was = alone ? end() : 0.0;
+    const double wide = rowEnd();
+    const double from = offset();
+    const bool folding = _folds.advance(now);
+
+    fitReach();
+
+    if (!alone || rowEnd() != wide) {
+        invalidate();
+
+        return folding;
+    }
+
+    const double is = end();
+
+    // Short of the scroll bar, which does not move with the lines.
+    Band::shift(*this, BLRect{_box.x, _box.y, wide - _box.x, _box.h}, std::min(was, is), from - offset(), is - was);
+    invalidate(headerBox(sections[static_cast<size_t>(at)].first), _box);
+    invalidate(BLRect{wide, _box.y, _box.x + _box.w - wide, _box.h});
+
+    return folding;
 }
 
 void AddonList::land() {
@@ -843,7 +875,7 @@ double AddonList::lineTop(const size_t index) const {
     for (int at = 0; at < section && !_folds.empty(); ++at) {
         const State::Section &above = cfg.fileSections[static_cast<size_t>(at)];
 
-        top -= body(above) * (1.0 - shown(above));
+        top -= body(above) - height(above);
     }
 
     return top;
@@ -895,10 +927,7 @@ BLRect AddonList::headerBox(const int line) const {
 BLRect AddonList::groupBox(const int at, const double top, const double wide) const {
     const State::Section &section = State::get().cfg.fileSections[static_cast<size_t>(at)];
 
-    return BLRect{_box.x,
-                  top + lineTop(static_cast<size_t>(section.first)),
-                  wide,
-                  Band::LINE + (body(section) * shown(section))};
+    return BLRect{_box.x, top + lineTop(static_cast<size_t>(section.first)), wide, Band::LINE + height(section)};
 }
 
 float AddonList::shown(const State::Section &section) const {
@@ -907,6 +936,10 @@ float AddonList::shown(const State::Section &section) const {
 
 double AddonList::body(const State::Section &section) {
     return section.collapsed ? 0.0 : section.count * rowHeight();
+}
+
+double AddonList::height(const State::Section &section) const {
+    return _folds.height(section.group, section.collapsed, body(section));
 }
 
 int AddonList::lineAt(const double y) const {

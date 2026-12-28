@@ -24,6 +24,7 @@
 
 #include "ttk/draw/Anim.h"
 #include "ttk/toolkit/Painter.h"
+#include "ttk/toolkit/Widget.h"
 
 namespace Band {
 
@@ -65,6 +66,10 @@ void paintMenu(const ttk::Painter &painter, const BLRect &box, bool over);
 
 [[nodiscard]] bool onMenu(const BLRect &box, double x, double y);
 
+// Moves the lines `on` shows in `view` along with a slide: those above `top` by `above`, those below it by `below`.
+// Only the strips the move uncovers are repainted, so the caller repaints what changed looks.
+void shift(const ttk::Widget &on, const BLRect &view, double top, double above, double below);
+
 // The groups sliding open or shut, by group id. A group folds in the config only once it has slid shut, so its
 // rows and cards stay on screen while they slide away.
 class Folds {
@@ -74,6 +79,12 @@ public:
     void turn(int group, bool collapsed, double now, std::function<void(bool)> fold);
 
     [[nodiscard]] float open(int group, bool collapsed) const;
+
+    // What shows of `body` pixels of a group, on whole pixels of the window, so the lines below move by whole ones.
+    [[nodiscard]] double height(int group, bool collapsed, double body) const;
+
+    // The one group sliding, or -1 when none or several slide.
+    [[nodiscard]] int only() const { return _slides.size() == 1 ? _slides.front().group : -1; }
 
     // Steps the slides and folds the groups that slid shut. Returns whether any still slides.
     bool advance(double now);

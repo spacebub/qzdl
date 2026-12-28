@@ -21,6 +21,7 @@
 #include <utility>
 
 #include "ttk/draw/Glyphs.h"
+#include "ttk/draw/Pixels.h"
 #include "ttk/draw/Theme.h"
 #include "ttk/toolkit/Root.h"
 #include "ttk/toolkit/layout/Box.h"
@@ -46,13 +47,40 @@ public:
     static constexpr double GAP = 4.0;
 
     explicit Split(Reach *reach)
-        : files(append(std::make_unique<AddonList>(reach))), band(append(std::make_unique<BrowserBand>(reach))) {}
+        : files(append(std::make_unique<AddonList>(reach))),
+          band(append(std::make_unique<BrowserBand>(reach, [this] { slide(); }))) {}
 
     void arrange(Typeface &type) override {
         const double list = listHeight();
 
         files->place(BLRect{_box.x, _box.y, _box.w, list}, type);
         band->place(BLRect{_box.x, _box.y + list + GAP, _box.w, std::max(0.0, _box.h - list - GAP)}, type);
+    }
+
+    // Lays out a step of the slide. The band and the gap over it move as they are, and cover or uncover the list.
+    void slide() {
+        const BrowserRows &rows = band->rows();
+        const double was = files->box().h;
+        const double from = files->offset();
+        const double rowsFrom = rows.offset();
+        const bool bars = files->scrollable();
+        const bool rowBars = rows.scrollable();
+
+        arrange(root()->type());
+
+        const double is = files->box().h;
+
+        // The rows are as wide as their scroll bar leaves them, and an empty list centres what it says.
+        if (State::get().cfg.addonLines.empty() || files->scrollable() != bars || rows.scrollable() != rowBars
+            || rows.offset() != rowsFrom) {
+            invalidate();
+
+            return;
+        }
+
+        Band::shift(*this, _box, _box.y + std::min(was, is), from - files->offset(), is - was);
+        invalidate(BLRect{_box.x, band->box().y, _box.w, Band::LINE});
+        invalidate(BLRect{_box.x + _box.w - Theme::lane, _box.y, Theme::lane, _box.h});
     }
 
     void sync(const bool browsing) const {
@@ -73,7 +101,7 @@ public:
         const double folded = _box.h - GAP - Band::LINE;
         const double open = _box.h / 3.0;
 
-        return std::floor(folded + ((open - folded) * band->shown()));
+        return std::floor((folded + ((open - folded) * band->shown())) * Pixels::scale()) / Pixels::scale();
     }
 
     AddonList *files;

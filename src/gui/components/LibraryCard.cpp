@@ -836,6 +836,12 @@ bool LibraryCard::stillMatches(const Still &mark, const BLRectI &sheet) const {
            && mark.badges == badges;
 }
 
+void LibraryCard::refresh() const {
+    if (artKey != _groundArt || !stillMatches(_stillMark, BLRectI{0, 0, _stillMark.wide, _stillMark.tall})) {
+        invalidate();
+    }
+}
+
 void LibraryCard::paintStill(const Painter &painter, const BLRect &card) {
     const BLMatrix2D grid = gridOf(painter.context());
     const BLRectI sheet = sheetOf(grid, spread(card), 0);

@@ -897,6 +897,48 @@ TEST_F(AddonListTest, TheHeaderCheckTicksTheWholeGroup) {
     EXPECT_FALSE(files()[2].enabled);
 }
 
+// Scrolled to the end, the list also moves down by what the fold takes from its height.
+TEST_F(AddonListTest, EveryFrameOfAFoldLooksLikeAFullOneAndRepaintsOnlyPart) {
+    for (const bool ending : {false, true}) {
+        make(sorted(30));
+
+        if (ending) {
+            _list->scroll_to(_list->reach());
+        }
+
+        const auto header = [this] {
+            const State::Section &section = State::get().cfg.fileSections[1];
+            const double lines = (HEAD + GAP) + (State::get().cfg.fileSections[0].count * ROW);
+
+            return section.group == 2 ? SPOT.y - _list->offset() + lines + (HEAD / 2.0) : 0.0;
+        };
+
+        // The second header is off the view at either end, so it is brought in.
+        if (header() > SPOT.y + SPOT.h || header() < SPOT.y) {
+            _list->scroll_to(_list->offset() + header() - SPOT.y - 100.0);
+        }
+
+        screen().frame();
+
+        for (int turn = 0; turn < 2; ++turn) {
+            ui().motion(nameX(), header());
+            parts::click(ui(), nameX(), header());
+            screen().frame();
+
+            for (int frame = 0; frame < 14; ++frame) {
+                const std::size_t painted = screen().run(1);
+                const parts::Ink off = parts::mismatch(screen());
+
+                EXPECT_EQ(off.pixels, 0U) << "frame " << frame << ' ' << off;
+                EXPECT_LT(painted, static_cast<std::size_t>(SPOT.w * SPOT.h)) << "frame " << frame;
+            }
+
+            _list->sync();
+            screen().frame();
+        }
+    }
+}
+
 TEST_F(AddonListTest, AFoldRepaintsWithoutALayout) {
     make(sorted());
     ui().motion(nameX(), rowY(0));

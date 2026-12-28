@@ -118,11 +118,17 @@ private:
     // The header of section `at` and as much of its rows as show, for a list drawn from `top`.
     [[nodiscard]] BLRect groupBox(int at, double top, double wide) const;
 
+    // Runs the slides on. Moves the lines below a group sliding alone, and repaints the list for anything else.
+    bool slide(double now);
+
     // How far the section shows, from 0 folded to 1 open.
     [[nodiscard]] float shown(const State::Section &section) const;
 
     // The height of the rows of the section, all of them open.
     [[nodiscard]] static double body(const State::Section &section);
+
+    // The height of the rows of the section as far as they show.
+    [[nodiscard]] double height(const State::Section &section) const;
 
     // The line under `y`, clamped to the lines.
     [[nodiscard]] int lineAt(double y) const;

@@ -70,6 +70,9 @@ public:
 
     void setStatus(State::RunState state, std::string reason);
 
+    // Repaints a card at rest if what it shows is not what it was last drawn with.
+    void refresh() const;
+
     // Lets go of the kept image a card at rest is blitted from.
     void dropSheet();
 

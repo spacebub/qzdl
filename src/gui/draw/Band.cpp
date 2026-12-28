@@ -21,6 +21,7 @@
 #include <utility>
 
 #include "ttk/draw/Glyphs.h"
+#include "ttk/draw/Pixels.h"
 #include "ttk/draw/Theme.h"
 #include "ttk/draw/Typeface.h"
 
@@ -97,6 +98,13 @@ bool onMenu(const BLRect &box, const double x, const double y) {
     return x >= button.x && x < button.x + button.w && y >= button.y && y < button.y + button.h;
 }
 
+void shift(const Widget &on, const BLRect &view, const double top, const double above, const double below) {
+    const double at = std::clamp(top, view.y, view.y + view.h);
+
+    on.shift(BLRect{view.x, view.y, view.w, at - view.y}, above);
+    on.shift(BLRect{view.x, at, view.w, view.y + view.h - at}, below);
+}
+
 void Folds::turn(const int group, const bool collapsed, const double now, std::function<void(bool)> fold) {
     auto slide = std::ranges::find(_slides, group, &Slide::group);
 
@@ -124,6 +132,14 @@ float Folds::open(const int group, const bool collapsed) const {
     }
 
     return collapsed ? 0.0F : 1.0F;
+}
+
+double Folds::height(const int group, const bool collapsed, const double body) const {
+    if (std::ranges::find(_slides, group, &Slide::group) == _slides.end()) {
+        return collapsed ? 0.0 : body;
+    }
+
+    return Pixels::nearest(body * open(group, collapsed));
 }
 
 bool Folds::advance(const double now) {

@@ -231,6 +231,27 @@ TEST_F(CommandTabTest, TheCommandSlidesOpenAndKeepsShowingWhileItSlidesShut) {
     EXPECT_DOUBLE_EQ(wanted(TALL), STRIP);
 }
 
+TEST_F(CommandTabTest, EveryFrameOfASlideLooksLikeAFullOneAndRepaintsOnlyPart) {
+    for (int turn = 0; turn < 2; ++turn) {
+        parts::click(rig().ui(), dock().box().x + 40.0, middle());
+        rig().turn();
+
+        for (int frame = 0; frame < 12; ++frame) {
+            const std::size_t painted = canvas().run(1);
+            const parts::Ink off = parts::mismatch(canvas());
+
+            EXPECT_EQ(off.pixels, 0U) << "frame " << frame << ' ' << off;
+
+            // The first steps are long, and uncover more than they keep.
+            if (frame >= 4) {
+                EXPECT_LT(painted, static_cast<std::size_t>(dock().box().w * dock().box().h)) << "frame " << frame;
+            }
+        }
+
+        canvas().run(10);
+    }
+}
+
 TEST_F(CommandTabTest, APanelTakesAShareOfTheWindowWithAFloor) {
     clickCommand();
 

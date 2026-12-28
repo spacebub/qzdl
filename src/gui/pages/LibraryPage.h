@@ -98,6 +98,12 @@ private:
     // The height of the cards of `section`, all of them open.
     [[nodiscard]] double body(size_t section) const;
 
+    // The height of the cards of `section` as far as they show.
+    [[nodiscard]] double height(size_t section) const;
+
+    // Runs the slides of the groups on. Moves what is below a group sliding alone, and repaints the shelf otherwise.
+    bool slide(double now);
+
     // How far the groups sliding open or shut above `section` lift it up the shelf.
     [[nodiscard]] double lift(const size_t section) const { return _lifts[section]; }
 
@@ -167,6 +173,9 @@ private:
     int _fromSection = -1;
 
     Band::Folds _folds;
+
+    // While slide() lays out the shelf, which repaints what moved itself.
+    bool _sliding = false;
 
     // The lift of each section, then of the shelf end below the last.
     std::vector<double> _lifts;

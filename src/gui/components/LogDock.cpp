@@ -383,7 +383,7 @@ void LogDock::arrange(Typeface &type) {
 bool LogDock::clips(BLRect &region) const {
     region = _box;
 
-    // Only while sliding: a clipping ancestor stops the output view from scrolling by moving its pixels.
+    // Only while sliding, when the panel reaches past the bottom.
     return _slide.live();
 }
 
@@ -595,6 +595,20 @@ void LogDock::leave() {
 bool LogDock::advance(const double now) {
     _slide.advance(now);
     _fold->turn(180.0 * (1.0 - _slide.value()));
+
+    // Placed here, ahead of the page over it, as all but the bottom edge moves with the top one.
+    Typeface &type = root()->type();
+    const BLRect was = _box;
+    const double tall = wanted(type, was.w, parent()->box().h);
+
+    place(BLRect{was.x, was.y + was.h - tall, was.w, tall}, type);
+
+    const double top = std::min(was.y, _box.y);
+    const double foot = _box.y + _box.h - Theme::radius;
+
+    shift(BLRect{was.x, top, was.w, foot - top}, _box.y - was.y);
+    invalidate(BLRect{was.x, foot, was.w, Theme::radius});
+
     _fold->invalidate();
     root()->reflow();
 
