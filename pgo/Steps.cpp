@@ -1020,6 +1020,10 @@ void profileBrowser(Drive &drive, const World &world) {
         drive.rest();
     };
 
+    const std::string engine = config().activeProfile().engine;
+
+    // It loads every kind of add-on, folders too, so each row can be picked.
+    bridge.profile().setEngine("GZDoom");
     bridge.settings().setFileBrowserFolder(world.modsDirectory().generic_string());
     bridge.settings().setFileBrowser(true);
     settle();
@@ -1134,6 +1138,7 @@ void profileBrowser(Drive &drive, const World &world) {
     drive.check(!browser.open, "browser: the header folds the band");
 
     bridge.settings().setFileBrowser(false);
+    bridge.profile().setEngine(engine);
     drive.rest();
 }
 

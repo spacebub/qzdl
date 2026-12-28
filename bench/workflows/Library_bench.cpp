@@ -232,12 +232,7 @@ void Library_cardStatus(benchmark::State &state) {
     for ([[maybe_unused]] const auto step : state) {
         up = !up;
 
-        if (up) {
-            rig.runs().refused(key, name, "nothing to launch");
-        } else {
-            rig.runs().close(key);
-        }
-
+        rig.runs().refused(key, name, up ? "nothing to launch" : "nothing to play");
         rig.sync();
 
         painted += rig.canvas().frameAt(rig.canvas().tick());

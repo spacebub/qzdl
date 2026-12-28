@@ -212,6 +212,9 @@ void Frame_slideDock(benchmark::State &state) {
         }
     }
 
+    // The next benchmark starts without the bar.
+    rig.runs().close("game:Doom");
+
     state.counters["frames"] = static_cast<double>(frames) / static_cast<double>(state.iterations());
     state.counters["pixels"] = frames == 0 ? 0.0 : static_cast<double>(painted) / static_cast<double>(frames);
 }

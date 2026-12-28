@@ -173,12 +173,12 @@ bench::Rig &page(const Shown band, const int files, const int addons = 16) {
     return page(band, tree(files), addons);
 }
 
-// The first line on screen that shows a file.
+// The first line on screen that shows a file every port takes.
 int fileLine() {
     const State::BrowserState &state = State::get().browser;
 
     for (size_t line = 0; line < state.shown.size(); ++line) {
-        if (!state.rows[static_cast<size_t>(state.shown[line])].folder) {
+        if (state.rows[static_cast<size_t>(state.shown[line])].path.ends_with(".wad")) {
             return static_cast<int>(line);
         }
     }
