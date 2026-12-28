@@ -1,5 +1,20 @@
-qzdl_test(core_launch_command Addons.cpp Arguments.cpp Command.cpp Dialect.cpp Flags.cpp Netgame.cpp Options.cpp
-                              Launch.h)
+qzdl_test(core_launch_command
+        Addons.cpp
+        Arguments.cpp
+        Command.cpp
+        Dialect.cpp
+        Flags.cpp
+        Netgame.cpp
+        Options.cpp
+        Launch.h
+        arguments/ArgumentsTest.h
+        arguments/Files.cpp
+        arguments/Maps.cpp
+        arguments/Monsters.cpp
+        arguments/Options.cpp
+        arguments/Releases.cpp
+        arguments/Replay.cpp
+        arguments/Saves.cpp)
 qzdl_test(core_launch_dos Dos.cpp DosFiles.cpp Launch.h)
 qzdl_test(core_launch_run
         Launcher.cpp

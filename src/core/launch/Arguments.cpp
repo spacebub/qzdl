@@ -18,16 +18,15 @@
  */
 
 #include <algorithm>
-#include <array>
-#include <cctype>
 #include <cstddef>
 #include <cstdint>
-#include <fstream>
+#include <filesystem>
 #include <iterator>
 #include <optional>
-#include <ranges>
 #include <span>
+#include <string>
 #include <utility>
+#include <vector>
 
 #include "ttk/system/Text.h"
 
@@ -38,11 +37,8 @@
 #include "core/launch/Flags.h"
 #include "core/launch/Launcher.h"
 #include "core/launch/Netgame.h"
-#include "core/launch/Patches.h"
 #include "core/launch/Storage.h"
-#include "core/wad/HexenMapInfo.h"
-#include "core/wad/MapFile.h"
-#include "core/wad/Skills.h"
+#include "core/launch/arguments/Line.h"
 
 using namespace ttk;
 
@@ -58,185 +54,11 @@ constexpr bool WINDOWS = true;
 constexpr bool WINDOWS = false;
 #endif
 
-struct Patch {
-    std::string file;
-
-    // As the profile files name it.
-    std::string listed;
-};
-
-struct ClassifiedFiles {
-    std::vector<std::string> pwads;
-    std::vector<Patch> patches;
-    std::vector<std::string> autoexecs;
-    std::vector<std::string> demos;
-};
-
-// The ticked add-ons the port loads, by the switch they go behind.
-ClassifiedFiles classifyFiles(const std::vector<FileEntry> &files,
-                              const Dialect::Traits &traits,
-                              const std::filesystem::path &directory) {
-    ClassifiedFiles out;
-
-    for (const FileEntry &entry : files) {
-        // Most ports stop at startup on a file they cannot open.
-        if (!Dialect::loads(traits, entry)) {
-            continue;
-        }
-
-        const Addons::Type type = Addons::typeOf(entry.file, entry.folder);
-        std::string file = beside(entry.file, directory);
-
-        if (Addons::has(Addons::PATCHES, type)) {
-            out.patches.push_back({.file = std::move(file), .listed = entry.file});
-        } else if (type == Addons::Type::config) {
-            out.autoexecs.push_back(std::move(file));
-        } else if (type == Addons::Type::demo) {
-            out.demos.push_back(std::move(file));
-        } else {
-            out.pwads.push_back(std::move(file));
-        }
-    }
-
-    return out;
-}
-
-bool digit(const char letter) {
-    return letter >= '0' && letter <= '9';
-}
-
-bool letterIs(const char letter, const char wanted) {
-    return std::tolower(static_cast<unsigned char>(letter)) == wanted;
-}
-
-// What a picked map asks of the files, read before any argument is written.
-struct Warp {
-    // Kept on the command line.
-    bool offered{false};
-    // An iwad is named, so the map can go as -warp numbers.
-    bool numbers{false};
-    bool mapxx{false};
-
-    // For a port whose -warp takes the warptrans number of the map.
-    int warpTrans{0};
-};
-
-bool warpsByWarpTrans(const Dialect::Traits &traits) {
-    return traits.warpNumber == Dialect::WarpNumber::warpTrans;
-}
-
-std::vector<std::string> warpArguments(const Warp &warp, const std::string &map, const Dialect::Traits &traits) {
-    if (!warp.numbers) {
-        return {};
-    }
-
-    if (warpsByWarpTrans(traits)) {
-        return {std::to_string(warp.warpTrans)};
-    }
-
-    if (warp.mapxx) {
-        // MAPxx
-        if (map.size() == 5 && letterIs(map[0], 'm') && letterIs(map[1], 'a') && letterIs(map[2], 'p') && digit(map[3])
-            && digit(map[4])) {
-            return {map.substr(3, 2)};
-        }
-
-        return {};
-    }
-
-    // ExMy, and ExMyy for the ports that take it
-    if ((map.size() == 4 || (map.size() == 5 && traits.has(Feature::longWarp))) && letterIs(map[0], 'e')
-        && digit(map[1]) && letterIs(map[2], 'm') && map[3] >= '1' && map[3] <= '9'
-        && (map.size() == 4 || digit(map[4]))) {
-        return {map.substr(1, 1), map.substr(3)};
-    }
-
-    return {};
-}
-
-bool typesFiles(const std::vector<std::string> &arguments) {
-    return std::ranges::any_of(arguments, [](const std::string &argument) {
-        return Text::iequals(argument, "-file") || Text::iequals(argument, "-merge");
-    });
-}
-
-void append(std::vector<std::string> &into, const std::vector<std::string> &what) {
-    into.insert(into.end(), what.begin(), what.end());
-}
-
-void append(std::vector<std::string> &into, std::vector<std::string> &&what) {
-    into.insert(into.end(), std::make_move_iterator(what.begin()), std::make_move_iterator(what.end()));
-}
-
-// The words that start the port on the map, none when the line sends no map.
-std::vector<std::string> mapArguments(const Warp &warp, const std::string &map, const Dialect::Traits &traits) {
-    std::vector<std::string> words;
-
-    if (!warp.offered) {
-        return words;
-    }
-
-    if (std::vector<std::string> numbers = warpArguments(warp, map, traits);
-        !numbers.empty() && Dialect::add(words, traits, Feature::warp)) {
-        append(words, std::move(numbers));
-    } else {
-        Dialect::add(words, traits, Feature::map, map);
-    }
-
-    return words;
-}
-
-void reads(std::vector<Reached> *reached, const std::filesystem::path &path) {
-    if (reached != nullptr && path.is_absolute()) {
-        reached->push_back({.path = path, .access = Access::reads});
-    }
-}
-
-void reads(std::vector<Reached> *reached, const std::string &path) {
-    if (reached != nullptr) {
-        reads(reached, std::filesystem::path(path));
-    }
-}
-
-void reads(std::vector<Reached> *reached, const std::vector<std::string> &paths) {
-    if (reached != nullptr) {
-        for (const std::string &path : paths) {
-            reads(reached, std::filesystem::path(path));
-        }
-    }
-}
-
 void writesIn(std::vector<Reached> *reached, const std::filesystem::path &folder) {
     if (reached != nullptr && folder.is_absolute()) {
         reached->push_back({.path = folder, .access = Access::writes});
     }
 }
-
-// A written file may not exist yet, and a port may replace it through a temporary beside it.
-void writesBeside(std::vector<Reached> *reached, const std::filesystem::path &file) {
-    if (reached != nullptr) {
-        writesIn(reached, file.parent_path());
-    }
-}
-
-enum class DemoUse : std::uint8_t {
-    none,
-    records,
-    plays,
-    continues,
-};
-
-// Below it the PrBoom line plays and records as vanilla Doom.
-constexpr int FIRST_BOOM_LEVEL = 7;
-
-constexpr int NO_MONSTERS = 1;
-constexpr int FAST = 2;
-constexpr int RESPAWN = 3;
-constexpr int FAST_AND_RESPAWN = 4;
-
-constexpr std::array MONSTERS = {NO_MONSTERS, FAST, RESPAWN, FAST_AND_RESPAWN};
-
-constexpr std::array MONSTER_SWITCHES = {Feature::noMonsters, Feature::fast, Feature::respawn};
 
 // The Arg::refused masks that hold for this launch.
 std::uint32_t occasion(const Profile &profile, const Dialect::Traits &traits, const DemoUse use) {
@@ -292,136 +114,27 @@ void addSettings(std::vector<std::string> &args,
 bool addGame(std::vector<std::string> &args,
              std::vector<Reached> *reached,
              const Profile &profile,
-             const Dialect::Traits &traits,
-             const std::string &iwad,
-             const Warp &warp) {
+             const Launch &launch) {
+    const Dialect::Traits &traits = launch.traits;
+    const std::string &iwad = launch.iwad;
+
     // The launcher points DOOMWADDIR at the IWAD folder, since a port loads companions such as strife1.wad from there.
     if (!iwad.empty() && Dialect::add(args, traits, Feature::iwad, iwad) && reached != nullptr) {
         reads(reached, std::filesystem::path(iwad).parent_path());
     }
 
-    if (const int monsters = playedMonsters(profile.monsters, traits); monsters == NO_MONSTERS) {
-        Dialect::add(args, traits, Feature::noMonsters);
-    } else if (monsters > NO_MONSTERS) {
-        if (monsters % 2 == 0) {
-            Dialect::add(args, traits, Feature::fast);
-        }
-
-        if (monsters >= RESPAWN) {
-            Dialect::add(args, traits, Feature::respawn);
-        }
-    }
+    addMonsters(args, profile, traits);
 
     if (profile.skill > 0) {
         Dialect::add(args, traits, Feature::skill, std::to_string(profile.skill));
     }
 
-    std::vector<std::string> map = mapArguments(warp, profile.warp, traits);
+    std::vector<std::string> map = mapArguments(profile.warp, launch);
     const bool starts = !map.empty();
 
     append(args, std::move(map));
 
     return starts;
-}
-
-void addPatches(std::vector<std::string> &args,
-                std::vector<Reached> *reached,
-                const ClassifiedFiles &files,
-                const Dialect::Traits &traits) {
-    if (files.patches.empty()) {
-        return;
-    }
-
-    Dialect::add(args, traits, Feature::deh);
-
-    for (const Patch &patch : files.patches) {
-        reads(reached, patch.file);
-        args.push_back(patch.file);
-    }
-}
-
-// Returns the profile files of the patches the port quits on.
-std::vector<std::string> addFiles(std::vector<std::string> &args,
-                                  std::vector<Reached> *reached,
-                                  ClassifiedFiles files,
-                                  const Dialect::Traits &traits,
-                                  const std::filesystem::path &demo) {
-    // A port only plays the first demo it is handed, so the profile's own wins.
-    if (!demo.empty()) {
-        files.demos.clear();
-    }
-
-    std::vector<std::string> refused;
-
-    std::erase_if(files.patches, [&traits, &refused](const Patch &patch) {
-        if (Patches::refused(traits, patch.file)) {
-            refused.push_back(patch.listed);
-
-            return true;
-        }
-
-        return false;
-    });
-
-    // The port loads the first patch in the list and drops the rest without a word.
-    if (traits.has(Feature::onePatch) && files.patches.size() > 1) {
-        files.patches.resize(1);
-    }
-
-    if (!files.pwads.empty() && Dialect::add(args, traits, Feature::pwads)) {
-        reads(reached, files.pwads);
-        append(args, std::move(files.pwads));
-    }
-
-    addPatches(args, reached, files, traits);
-
-    for (const std::string &file : files.autoexecs) {
-        if (Dialect::add(args, traits, Feature::exec, file)) {
-            reads(reached, file);
-        }
-    }
-
-    for (const std::string &file : files.demos) {
-        if (Dialect::add(args, traits, Feature::playdemo, file)) {
-            reads(reached, file);
-        }
-    }
-
-    return refused;
-}
-
-// A vanilla demo recorded with long tics says so in its first byte.
-bool longticsDemo(const std::filesystem::path &demo) {
-    static constexpr char LONGTICS_VERSION = 111;
-
-    std::ifstream in(demo, std::ios::binary);
-    char version = 0;
-
-    return in.get(version) && version == LONGTICS_VERSION;
-}
-
-std::string recordedAs(const std::filesystem::path &demo, const Dialect::Traits &traits) {
-    return (traits.has(Feature::recordsBareName) ? demo.parent_path() / demo.stem() : demo).string();
-}
-
-// A demo among the add-ons is dropped for one the profile records or continues.
-DemoUse demoUse(const Profile &profile, const std::filesystem::path &demo, const bool playsDemos) {
-    if (demo.empty()) {
-        return playsDemos ? DemoUse::plays : DemoUse::none;
-    }
-
-    switch (profile.replay.mode) {
-        case ReplayMode::Record:
-            return DemoUse::records;
-        case ReplayMode::Continue:
-            return DemoUse::continues;
-        case ReplayMode::Play:
-            return DemoUse::plays;
-        case ReplayMode::Off:
-            break;
-    }
-
-    return DemoUse::none;
 }
 
 // Before -record, since the level decides the demo header. A demo played back carries its complevel, but not the
@@ -497,72 +210,6 @@ void addOptions(std::vector<std::string> &args,
     }
 }
 
-// Most ports keep no trace of it in the demo, which then desyncs when played back without it.
-void addSoloNet(std::vector<std::string> &args, const ReplaySettings &replay, const Dialect::Traits &traits) {
-    if (replay.soloNet) {
-        Dialect::add(args, traits, Feature::soloNet);
-    }
-}
-
-void addContinue(std::vector<std::string> &args,
-                 std::vector<Reached> *reached,
-                 const ReplaySettings &replay,
-                 const Dialect::Traits &traits,
-                 const std::filesystem::path &demo,
-                 const std::filesystem::path &from) {
-    // Playback reads the old demo through the same setting, so it has to match.
-    if (longticsDemo(from)) {
-        Dialect::add(args, traits, Feature::longtics);
-    }
-
-    addSoloNet(args, replay, traits);
-    Dialect::add(args, traits, Feature::continues, from.string());
-    args.push_back(recordedAs(demo, traits));
-    reads(reached, from);
-    writesBeside(reached, demo);
-}
-
-void addDemo(std::vector<std::string> &args,
-             std::vector<Reached> *reached,
-             const ReplaySettings &replay,
-             const Dialect::Traits &traits,
-             const std::filesystem::path &demo,
-             const std::filesystem::path &source,
-             const int level) {
-    if (!demo.empty()) {
-        if (replay.mode == ReplayMode::Continue) {
-            addContinue(args, reached, replay, traits, demo, source);
-        } else if (replay.mode == ReplayMode::Record) {
-            // These must precede -record. They decide the demo header.
-            if (replay.longtics && Dialect::worksAt(Dialect::arg(traits, Feature::longtics), level)) {
-                Dialect::add(args, traits, Feature::longtics);
-            }
-
-            addSoloNet(args, replay, traits);
-
-            if (Dialect::add(args, traits, Feature::record, recordedAs(demo, traits))) {
-                writesBeside(reached, demo);
-            }
-        } else {
-            // A client demo under -timedemo plays untimed and never quits.
-            const Playback playback = Storage::isClientDemo(demo, traits) ? Playback::AsRecorded : replay.playback;
-            Dialect::Feature how = Feature::playdemo;
-
-            if (playback == Playback::Timed && traits.has(Feature::timedemo)) {
-                how = Feature::timedemo;
-            } else if (playback == Playback::Fast && traits.has(Feature::fastdemo)) {
-                how = Feature::fastdemo;
-            }
-
-            addSoloNet(args, replay, traits);
-
-            if (Dialect::add(args, traits, how, demo.string())) {
-                reads(reached, demo);
-            }
-        }
-    }
-}
-
 void addScreen(std::vector<std::string> &args,
                std::vector<Reached> *reached,
                const Config &config,
@@ -609,21 +256,82 @@ std::filesystem::path addSave(std::vector<std::string> &args,
     return save;
 }
 
-// What the line is built from, read once for build() and for the answers that must agree with it.
-struct Launch {
-    Dialect::Traits traits;
-    std::string iwad;
-    ClassifiedFiles files;
-    Replay replay;
-    std::filesystem::path demo;
-    DemoUse use{DemoUse::none};
-    std::vector<std::string> always;
-    std::vector<std::string> extra;
+Built build(const Config &config,
+            const std::filesystem::path &portDirectory,
+            const bool mayCapture,
+            const bool withPaths) {
+    Built out;
+    std::vector<std::string> &args = out.arguments;
+    std::vector<Reached> *reached = withPaths ? &out.reached : nullptr;
+    const Profile &profile = config.activeProfile();
+    Launch launch = launchOf(config, portDirectory);
+    const Dialect::Traits &traits = launch.traits;
+    const std::filesystem::path &demo = launch.demo;
 
-    // Where the port looks for a relative file typed on the line, in order: where it runs, its own folder, then the
-    // IWAD folder the launch hands it as DOOMWADDIR.
-    std::vector<std::filesystem::path> typedFolders;
-};
+    addSettings(args, reached, config, traits);
+
+    if (addGame(args, reached, profile, launch)) {
+        out.notes.startedMap = profile.warp;
+    }
+
+    noteLeftOut(out.notes, addFiles(args, reached, std::move(launch.files), traits, demo), traits);
+    const int level = addCompatibility(args, profile, traits, launch.use);
+    addDemo(args, reached, profile.replay, traits, demo, launch.replay.source, level);
+
+    // Ahead of +sv_pistolstart, which a later +dmflags3 would clear.
+    addFlags(args, profile, traits);
+    addOptions(args, profile, traits, level);
+    addScreen(args, reached, config, traits);
+
+    const std::filesystem::path save = addSave(args, reached, config, traits, demo);
+
+    reads(reached, Netgame::arguments(args, profile, traits, save));
+
+    if (mayCapture && asksForStdout(config, traits, WINDOWS)) {
+        Dialect::add(args, traits, Feature::stdoutSwitch);
+    }
+
+    append(args, std::move(launch.always));
+    append(args, std::move(launch.extra));
+
+    return out;
+}
+
+}
+
+void append(std::vector<std::string> &into, const std::vector<std::string> &what) {
+    into.insert(into.end(), what.begin(), what.end());
+}
+
+void append(std::vector<std::string> &into, std::vector<std::string> &&what) {
+    into.insert(into.end(), std::make_move_iterator(what.begin()), std::make_move_iterator(what.end()));
+}
+
+void reads(std::vector<Reached> *reached, const std::filesystem::path &path) {
+    if (reached != nullptr && path.is_absolute()) {
+        reached->push_back({.path = path, .access = Access::reads});
+    }
+}
+
+void reads(std::vector<Reached> *reached, const std::string &path) {
+    if (reached != nullptr) {
+        reads(reached, std::filesystem::path(path));
+    }
+}
+
+void reads(std::vector<Reached> *reached, const std::vector<std::string> &paths) {
+    if (reached != nullptr) {
+        for (const std::string &path : paths) {
+            reads(reached, std::filesystem::path(path));
+        }
+    }
+}
+
+void writesBeside(std::vector<Reached> *reached, const std::filesystem::path &file) {
+    if (reached != nullptr) {
+        writesIn(reached, file.parent_path());
+    }
+}
 
 Launch launchOf(const Config &config, const std::filesystem::path &portDirectory) {
     const Profile &profile = config.activeProfile();
@@ -659,184 +367,6 @@ Launch launchOf(const Config &config, const std::filesystem::path &portDirectory
     return out;
 }
 
-// The file in the first folder that holds it, or the name as typed.
-std::string foundIn(const std::string &file, const std::span<const std::filesystem::path> folders) {
-    for (const std::filesystem::path &folder : folders) {
-        if (std::string found = beside(file, folder); found != file) {
-            return found;
-        }
-    }
-
-    return file;
-}
-
-// The first -merge group and the first -file group, as M_CheckParmWithArgs finds them. A group runs to the next word
-// that starts with a dash.
-struct FileGroups {
-    std::vector<std::string> merged;
-    std::vector<std::string> filed;
-    bool mergeSeen{false};
-    bool fileSeen{false};
-
-    void read(const std::vector<std::string> &words, const std::span<const std::filesystem::path> folders) {
-        for (size_t at = 0; at < words.size(); ++at) {
-            const bool merge = Text::iequals(words[at], "-merge");
-
-            if (!merge && !Text::iequals(words[at], "-file")) {
-                continue;
-            }
-
-            bool &seen = merge ? mergeSeen : fileSeen;
-
-            // A switch that ends the line is not found.
-            if (seen || at + 1 == words.size()) {
-                continue;
-            }
-
-            seen = true;
-
-            while (at + 1 < words.size() && !words[at + 1].starts_with('-')) {
-                (merge ? merged : filed).push_back(foundIn(words[++at], folders));
-            }
-        }
-    }
-};
-
-// The files Hexen loads in order, as W_ParseCommandLine reads the line: the IWAD, the merged files, then the -file
-// group. Autoload folders are not read. A bare typed word that would run on from the group of the add-ons is not
-// counted.
-std::vector<std::string> hexenLoads(const Launch &launch) {
-    std::vector<std::string> own;
-    std::vector<std::string> typed = launch.always;
-    FileGroups groups;
-
-    if (!launch.files.pwads.empty() && Dialect::add(own, launch.traits, Feature::pwads)) {
-        append(own, launch.files.pwads);
-    }
-
-    append(typed, launch.extra);
-    groups.read(own, launch.typedFolders);
-    groups.read(typed, launch.typedFolders);
-
-    std::vector<std::string> files;
-
-    if (!launch.iwad.empty()) {
-        files.push_back(launch.iwad);
-    }
-
-    append(files, std::move(groups.merged));
-    append(files, std::move(groups.filed));
-
-    return files;
-}
-
-// A map whose add-on is now off or gone stops most ports at startup. The choice is
-// trusted unless every file that could hold maps was read and none of them does.
-// A port that warps by warptrans goes only to a map the files list.
-Warp warpOf(const std::string &map, const Launch &launch) {
-    if (map.empty()) {
-        return {};
-    }
-
-    if (warpsByWarpTrans(launch.traits)) {
-        const auto number = static_cast<size_t>(HexenMapInfo::mapNumber(map));
-
-        if (number == 0) {
-            return {};
-        }
-
-        const HexenMapInfo::Warps warps = HexenMapInfo::warps(hexenLoads(launch));
-
-        if (!warps.reached.test(number)) {
-            return {};
-        }
-
-        return Warp{.offered = true, .numbers = true, .mapxx = false, .warpTrans = warps.warpTrans.at(number)};
-    }
-
-    if (launch.iwad.empty()) {
-        return Warp{.offered = true, .numbers = false, .mapxx = false, .warpTrans = 0};
-    }
-
-    // An unread file may hold the map, which settles the answer without reading the rest.
-    const auto lists = [&map](const MapFile::Maps &maps) {
-        return !maps.opened
-               || std::ranges::any_of(maps.names, [&map](const std::string &name) { return Text::iequals(name, map); });
-    };
-
-    // Taken before the add-ons are read, which may drop the iwad from the cache.
-    const MapFile::Maps &game = MapFile::maps(launch.iwad);
-    const bool mapxx = game.mapxx;
-    const bool listed = lists(game);
-
-    const auto pwadLists = [&lists](const std::string &file) { return lists(MapFile::maps(file)); };
-    const bool offered = listed || std::ranges::any_of(launch.files.pwads, pwadLists) || typesFiles(launch.always)
-                         || typesFiles(launch.extra);
-
-    return Warp{.offered = offered, .numbers = true, .mapxx = mapxx, .warpTrans = 0};
-}
-
-// Names the patches left out and says why.
-void noteLeftOut(Notes &notes, std::vector<std::string> &&refused, const Dialect::Traits &traits) {
-    if (refused.empty()) {
-        return;
-    }
-
-    std::vector<std::string> names;
-
-    names.reserve(refused.size());
-
-    for (const std::string &file : refused) {
-        names.push_back(std::filesystem::path(file).filename().string());
-    }
-
-    notes.patchWarning = Patches::warning(traits, names);
-    notes.leftOutPatches = std::move(refused);
-}
-
-Built build(const Config &config,
-            const std::filesystem::path &portDirectory,
-            const bool mayCapture,
-            const bool withPaths) {
-    Built out;
-    std::vector<std::string> &args = out.arguments;
-    std::vector<Reached> *reached = withPaths ? &out.reached : nullptr;
-    const Profile &profile = config.activeProfile();
-    Launch launch = launchOf(config, portDirectory);
-    const Dialect::Traits &traits = launch.traits;
-    const std::filesystem::path &demo = launch.demo;
-
-    addSettings(args, reached, config, traits);
-
-    if (addGame(args, reached, profile, traits, launch.iwad, warpOf(profile.warp, launch))) {
-        out.notes.startedMap = profile.warp;
-    }
-
-    noteLeftOut(out.notes, addFiles(args, reached, std::move(launch.files), traits, demo), traits);
-    const int level = addCompatibility(args, profile, traits, launch.use);
-    addDemo(args, reached, profile.replay, traits, demo, launch.replay.source, level);
-
-    // Ahead of +sv_pistolstart, which a later +dmflags3 would clear.
-    addFlags(args, profile, traits);
-    addOptions(args, profile, traits, level);
-    addScreen(args, reached, config, traits);
-
-    const std::filesystem::path save = addSave(args, reached, config, traits, demo);
-
-    reads(reached, Netgame::arguments(args, profile, traits, save));
-
-    if (mayCapture && asksForStdout(config, traits, WINDOWS)) {
-        Dialect::add(args, traits, Feature::stdoutSwitch);
-    }
-
-    append(args, std::move(launch.always));
-    append(args, std::move(launch.extra));
-
-    return out;
-}
-
-}
-
 std::string beside(const std::string &file, const std::filesystem::path &directory) {
     if (directory.empty() || file.empty() || std::filesystem::path(file).is_absolute()) {
         return file;
@@ -862,212 +392,6 @@ Built withReached(const Config &config, const std::filesystem::path &portDirecto
 
 Built withNotes(const Config &config, const std::filesystem::path &portDirectory) {
     return build(config, portDirectory, true, false);
-}
-
-Replay replayOf(const Config &config, const Dialect::Traits &traits) {
-    Replay out{
-            .file = Storage::replayFile(config),
-            .source = Storage::replaySource(config),
-            .leftOut = ReplayLeftOut::none,
-    };
-    const ReplayMode mode = config.activeProfile().replay.mode;
-    const bool continues = mode == ReplayMode::Continue;
-
-    if (mode == ReplayMode::Off || !traits.has(Feature::replays)) {
-        out.leftOut = ReplayLeftOut::off;
-    } else if (Netgame::leftOut(config.activeProfile(), traits).has(Feature::replays)) {
-        out.leftOut = ReplayLeftOut::server;
-    } else if (continues && !traits.has(Feature::continues)) {
-        out.leftOut = ReplayLeftOut::cannotContinue;
-    } else if (continues && out.source.empty()) {
-        out.leftOut = ReplayLeftOut::noSource;
-    } else if (out.file.empty()) {
-        out.leftOut = ReplayLeftOut::noName;
-    }
-
-    return out;
-}
-
-std::vector<int> monsterChoices(const Dialect::Traits &traits) {
-    std::vector<int> out;
-
-    for (const int value : MONSTERS) {
-        if (playedMonsters(value, traits) == value) {
-            out.push_back(value);
-        }
-    }
-
-    return out;
-}
-
-int playedMonsters(const int monsters, const Dialect::Traits &traits) {
-    if (monsters < NO_MONSTERS) {
-        return monsters;
-    }
-
-    if (monsters == NO_MONSTERS) {
-        return traits.has(Feature::noMonsters) ? NO_MONSTERS : 0;
-    }
-
-    const bool fast = monsters % 2 == 0 && traits.has(Feature::fast);
-    const bool respawn = monsters >= RESPAWN && traits.has(Feature::respawn);
-
-    if (respawn) {
-        return fast ? FAST_AND_RESPAWN : RESPAWN;
-    }
-
-    return fast ? FAST : 0;
-}
-
-std::string monstersHint(const Dialect::Traits &traits) {
-    std::string out;
-
-    for (const Feature feature : MONSTER_SWITCHES) {
-        if (!traits.has(feature) || Dialect::arg(traits, feature).refused == 0) {
-            continue;
-        }
-
-        if (!out.empty()) {
-            out += ' ';
-        }
-
-        out += Dialect::describe(traits, feature);
-    }
-
-    return out;
-}
-
-bool takesMap(const Dialect::Traits &traits) {
-    return traits.has(Feature::warp) || traits.has(Feature::map);
-}
-
-bool needsComplevel(const Profile &profile, const Dialect::Traits &traits) {
-    const int level = Dialect::pickedLevel(traits.complevel, profile.complevel);
-
-    return profile.replay.mode == ReplayMode::Record && !profile.replay.file.empty()
-           && traits.has(Feature::recordsWithComplevel) && (level < 0 || level == traits.unrecordable);
-}
-
-bool needsSkill(const Profile &profile, const Dialect::Traits &traits) {
-    const ReplayMode mode = profile.replay.mode;
-    const bool stops = (mode == ReplayMode::Record && traits.has(Feature::recordsWithSkill))
-                       || (mode == ReplayMode::Continue && traits.has(Feature::continuesWithSkill));
-
-    return stops && !profile.replay.file.empty() && profile.skill <= 0;
-}
-
-TakenDemo takenDemo(const Profile &profile, const Dialect::Traits &traits) {
-    if (traits.has(Feature::numbersTakenDemo)) {
-        return TakenDemo::numbers;
-    }
-
-    // A continued demo is written afresh, since it goes on from the demo it plays.
-    if (profile.replay.mode == ReplayMode::Continue) {
-        return TakenDemo::writesOver;
-    }
-
-    const int level = Dialect::pickedLevel(traits.complevel, profile.complevel);
-    const bool vanilla = level >= 0 && level < FIRST_BOOM_LEVEL;
-
-    if (traits.has(Feature::continuesTakenDemo) && !(vanilla && traits.has(Feature::restartsVanillaDemo))) {
-        return traits.has(Feature::stopsWithoutSave) ? TakenDemo::continuesOrStops : TakenDemo::continuesOrWritesOver;
-    }
-
-    return vanilla && traits.has(Feature::stopsOnVanillaDemo) ? TakenDemo::stops : TakenDemo::writesOver;
-}
-
-std::vector<std::string> maps(const Config &config) {
-    std::vector<std::string> names;
-    const Profile &profile = config.activeProfile();
-    const Dialect::Traits traits = Dialect::of(config);
-
-    if (warpsByWarpTrans(traits)) {
-        const HexenMapInfo::Warps warps =
-                HexenMapInfo::warps(hexenLoads(launchOf(config, Launcher::portPath(config).directory)));
-
-        for (int map = 1; map <= HexenMapInfo::LAST_WARPED; ++map) {
-            if (warps.reached.test(static_cast<size_t>(map))) {
-                names.push_back(HexenMapInfo::lumpOf(map));
-            }
-        }
-
-        return names;
-    }
-
-    if (const std::string iwad = config.activeIwadFile(); !iwad.empty()) {
-        append(names, MapFile::maps(iwad).names);
-    }
-
-    for (const FileEntry &entry : profile.files) {
-        if (Dialect::loads(traits, entry)) {
-            append(names, MapFile::maps(entry.file).names);
-        }
-    }
-
-    std::ranges::sort(names, Text::natural_less);
-    names.erase(std::ranges::unique(names).begin(), names.end());
-
-    return names;
-}
-
-std::vector<std::string> skills(const Config &config) {
-    const Dialect::Traits traits = Dialect::of(config);
-    const std::string iwad = config.activeIwadFile();
-    const MapFile::Maps *game = iwad.empty() ? nullptr : &MapFile::maps(iwad);
-    std::vector<Skills::Edit> list = Skills::ofGame(game == nullptr ? Skills::Game::unknown : game->game);
-
-    if (!traits.has(Feature::mapinfoSkills)) {
-        return Skills::shown(list);
-    }
-
-    // Before the next maps() call, which ends the answer for the game.
-    if (game != nullptr) {
-        Skills::apply(list, game->skills);
-    }
-
-    for (const FileEntry &entry : config.activeProfile().files) {
-        if (Dialect::loads(traits, entry)) {
-            Skills::apply(list, MapFile::maps(entry.file).skills);
-        }
-    }
-
-    // The port reads only the first digit of -skill.
-    list.resize(std::min<size_t>(list.size(), 9));
-
-    return Skills::shown(list);
-}
-
-std::string mapsKey(const Config &config) {
-    const Profile &profile = config.activeProfile();
-    const Dialect::Traits traits = Dialect::of(config);
-    std::string key = config.activeIwadFile();
-
-    key += traits.has(Feature::mapinfoSkills) ? '1' : '0';
-
-    for (const FileEntry &entry : profile.files) {
-        if (Dialect::loads(traits, entry)) {
-            key += '\0';
-            key += entry.file;
-        }
-    }
-
-    if (warpsByWarpTrans(traits)) {
-        const std::filesystem::path portDirectory = Launcher::portPath(config).directory;
-
-        // Hexen also loads the files typed on the line, and finds them where it runs.
-        for (const std::string &part : {
-                     std::string(Dialect::arg(traits, Feature::pwads).name),
-                     config.general.alwaysAdd,
-                     profile.extra,
-                     portDirectory.string(),
-                     Storage::plannedRunDirectory(config, portDirectory).string(),
-             }) {
-            key += '\0';
-            key += part;
-        }
-    }
-
-    return key;
 }
 
 bool asksForStdout(const Config &config, const bool windows) {

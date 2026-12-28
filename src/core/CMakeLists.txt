@@ -25,6 +25,11 @@ add_library(qzdl_core STATIC
         launch/Addons.h
         launch/Arguments.cpp
         launch/Arguments.h
+        launch/arguments/Files.cpp
+        launch/arguments/Line.h
+        launch/arguments/Maps.cpp
+        launch/arguments/Monsters.cpp
+        launch/arguments/Replay.cpp
         launch/Command.cpp
         launch/Command.h
         launch/Dialect.cpp
