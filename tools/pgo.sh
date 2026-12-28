@@ -151,6 +151,9 @@ if [ "$CS" -eq 1 ]; then
         -DQZDL_PGO_HARNESS=ON \
         -DQZDL_PGO_USE="$OUT" \
         -DQZDL_PGO_CS_GENERATE="$TRAIN-cs/raw"
+
+    # Ninja does not see the profile change, and every object depends on it.
+    cmake --build "$TRAIN-cs" --target clean
     cmake --build "$TRAIN-cs" --target qzdl_pgo -j "$JOBS"
 
     say "training again"
