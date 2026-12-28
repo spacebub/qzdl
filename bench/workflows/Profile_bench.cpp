@@ -491,7 +491,7 @@ BENCHMARK(Profile_toggleGameplay);
 // The same fold sliding at 280 Hz, every frame to its end, with the page below it moving each frame.
 void Profile_slideGameplay(benchmark::State &state) {
     bench::Rig &rig = gameplay(false);
-    ttk::Root &root = rig.ui();
+    const ttk::Root &root = rig.ui();
     bool open = false;
     std::size_t painted = 0;
     std::size_t frames = 0;

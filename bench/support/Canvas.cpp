@@ -202,7 +202,7 @@ std::size_t Canvas::pending() {
     const std::vector<BLRect> damage = _root->take();
 
     for (const ttk::Root::Shift &moved : _root->take_shifts()) {
-        shift(moved.region, moved.dy);
+        shift(moved.region, static_cast<int>(moved.dy));
     }
 
     std::size_t painted = 0;

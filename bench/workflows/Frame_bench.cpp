@@ -188,7 +188,7 @@ BENCHMARK(Frame_relayout);
 // The run bar sliding open over a refused launch and folding again at 280 Hz, every frame to its end.
 void Frame_slideDock(benchmark::State &state) {
     bench::Rig &rig = window(State::Page::Profile);
-    ttk::Root &root = rig.ui();
+    const ttk::Root &root = rig.ui();
     bool open = false;
     std::size_t painted = 0;
     std::size_t frames = 0;

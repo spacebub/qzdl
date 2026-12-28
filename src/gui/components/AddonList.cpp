@@ -327,12 +327,12 @@ void AddonList::paintFile(const Painter &painter, const BLRect &line, const int 
 
     const BLFont &face = painter.font(400, Theme::fontBody);
     const BLFont &tiny = painter.font(600, Theme::fontTiny);
-    const std::string_view hint = row.missing   ? "missing"
+    const std::string_view note = row.missing   ? "missing"
                                   : unsupported ? Filters::UNSUPPORTED
                                   : row.leftOut ? "left out"
                                                 : "";
-    const double hintWide = hint.empty() ? 0.0 : 7.0 + painter.width(tiny, hint);
-    const double nameRoom = right - left - hintWide;
+    const double noteWide = note.empty() ? 0.0 : 7.0 + painter.width(tiny, note);
+    const double nameRoom = right - left - noteWide;
     const double taken = std::min(painter.width(face, row.name), nameRoom);
 
     // clang-format off
@@ -353,14 +353,14 @@ void AddonList::paintFile(const Painter &painter, const BLRect &line, const int 
         painter.fill(BLRect{left, middle, taken, 1.0}, palette.faint);
     }
 
-    if (!hint.empty()) {
+    if (!note.empty()) {
         painter.label(tiny,
                       BLRect{left + taken + 7.0,
                              cfg.showPaths ? line.y + 6.0 : line.y,
-                             hintWide - 7.0,
+                             noteWide - 7.0,
                              cfg.showPaths ? 20.0 : line.h},
                       Align::Start,
-                      hint,
+                      note,
                       row.missing   ? palette.danger
                       : unsupported ? palette.faint
                                     : palette.warning);

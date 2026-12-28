@@ -119,7 +119,7 @@ std::string searched(const fs::path &folder,
     FileBrowser::search(folder, needle, wad, first, std::stop_token(), keep, matches);
 
     for (const FileBrowser::Entry &entry : last) {
-        tree += std::string(entry.depth * 2, ' ') + std::string(entry.name()) + (entry.folder ? "/" : "") + "\n";
+        tree += std::string(entry.depth * 2UZ, ' ') + std::string(entry.name()) + (entry.folder ? "/" : "") + "\n";
     }
 
     return tree;

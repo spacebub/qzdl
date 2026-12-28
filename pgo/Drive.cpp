@@ -158,6 +158,7 @@ void Drive::comparePaint() {
         }
     }
 
+    // NOLINTNEXTLINE(concurrency-mt-unsafe): nothing in the harness sets the environment.
     if (const char *dump = std::getenv("PGO_DUMP"); dump != nullptr && count > 0 && _dumped++ < 400) {
         const std::string name = std::format("{}/{}-{}", dump, stepName, tally.frames);
 
