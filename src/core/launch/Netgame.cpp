@@ -27,6 +27,7 @@
 
 #include "ttk/system/Text.h"
 
+#include "core/config/NetTexts.h"
 #include "core/launch/Netgame.h"
 #include "core/launch/Storage.h"
 
@@ -52,51 +53,70 @@ std::string withoutPort(const std::string &host) {
     return host.substr(0, at > 0 && host[at - 1] == ':' ? at - 1 : end);
 }
 
-std::filesystem::path addHost(std::vector<std::string> &args,
-                              const MultiplayerSettings &mp,
-                              const Dialect::Traits &traits,
-                              const std::filesystem::path &save) {
-    const GameType type = played(mp.gameType, traits);
+// A game type besides co-op, in the order of the list.
+struct Mode {
+    GameType type;
+    Feature feature;
+    Dialect::Features reads;
+};
 
-    if (type == GameType::Deathmatch || type == GameType::TeamDeathmatch) {
-        Dialect::add(args, traits, Feature::deathmatch);
-    } else if (type == GameType::AltDeathmatch) {
-        Dialect::add(args, traits, Feature::altDeathmatch);
-    } else if (type == GameType::Deathmatch3) {
-        Dialect::add(args, traits, Feature::deathmatch3);
+constexpr std::array MODES = [] {
+    using enum Dialect::Feature;
+    using enum GameType;
+
+    constexpr Dialect::Features ARMED = instagib | buckshot;
+    constexpr Dialect::Features FRAGS = ARMED | fragLimit | timeLimit;
+    constexpr Dialect::Features POINTS = ARMED | pointLimit | timeLimit;
+    constexpr Dialect::Features ROUNDS = ARMED | winLimit | lives;
+
+    return std::to_array<Mode>({
+            {Survival, survival, lives},
+            {Invasion, invasion, waveLimit | lives},
+            {Deathmatch, deathmatch, FRAGS},
+            {AltDeathmatch, altDeathmatch, FRAGS},
+            {Deathmatch3, deathmatch3, FRAGS},
+            {TeamDeathmatch, teams, FRAGS},
+            {Duel, duel, FRAGS | duelLimit},
+            {Terminator, terminator, FRAGS},
+            {LastManStanding, lastManStanding, ROUNDS | timeLimit},
+            {TeamLastManStanding, teamLms, ROUNDS},
+            {Possession, possession, POINTS},
+            {TeamPossession, teamPossession, POINTS},
+            {TeamGame, teamGame, POINTS},
+            {CaptureTheFlag, captureTheFlag, POINTS},
+            {OneFlagCtf, oneFlagCtf, POINTS},
+            {Skulltag, skulltagMode, POINTS},
+            {Domination, domination, POINTS},
+    });
+}();
+
+// Everything some game type reads and another does not.
+constexpr Dialect::Features MODE_READS = [] {
+    Dialect::Features out;
+
+    for (const Mode &mode : MODES) {
+        out |= mode.reads;
     }
 
-    if (type == GameType::TeamDeathmatch) {
-        Dialect::add(args, traits, Feature::teams);
+    return out;
+}();
+
+// Null for co-op and for none.
+const Mode *modeOf(const GameType type) {
+    // NOLINTNEXTLINE(readability-qualified-auto): the MSVC array iterator is a class, not a pointer.
+    const auto found = std::ranges::find(MODES, type, &Mode::type);
+
+    return found == MODES.end() ? nullptr : &*found;
+}
+
+// The limits and weapon choices the port reads in the game type.
+Dialect::Features reads(const GameType type, const Dialect::Traits &traits) {
+    if (const Mode *mode = modeOf(type); mode != nullptr) {
+        return traits.features & mode->reads;
     }
 
-    // -privateserver is -server without the master server listing.
-    if (!Dialect::add(args, traits, Feature::hostPlayers, std::to_string(players(mp, traits)))) {
-        Dialect::add(args, traits, mp.listed ? Feature::hostListed : Feature::hostUnlisted);
-    }
-
-    if (!mp.port.empty()) {
-        Dialect::add(args, traits, Feature::netPort, mp.port);
-    }
-
-    if (!mp.fragLimit.empty()) {
-        Dialect::add(args, traits, Feature::fragLimit, mp.fragLimit);
-    }
-
-    if (!mp.timeLimit.empty()) {
-        Dialect::add(args, traits, Feature::timeLimit, mp.timeLimit);
-    }
-
-    // Ports read only the first -loadgame, and the profile's own save may already be on the line.
-    if (!traits.has(Feature::savegame) || mp.savegame.empty() || !save.empty()) {
-        return {};
-    }
-
-    std::string named = Storage::loadName(mp.savegame, traits.loads);
-
-    return !named.empty() && Dialect::add(args, traits, Feature::loadgame, std::move(named))
-                   ? std::filesystem::path(mp.savegame)
-                   : std::filesystem::path();
+    return type == GameType::Coop && traits.has(Feature::coopTimeLimit) ? Dialect::Features(Feature::timeLimit)
+                                                                        : Dialect::Features();
 }
 
 // A value that starts with a dash or a plus would end the + command, so it goes in one argument with it.
@@ -115,6 +135,97 @@ void addCvar(std::vector<std::string> &args, const std::string &name, const std:
 
     args.push_back("+" + name);
     args.push_back(value);
+}
+
+// Text that goes to a cvar as typed. Returns whether it went.
+bool addText(std::vector<std::string> &args,
+             const Dialect::Traits &traits,
+             const Feature feature,
+             const std::string &value) {
+    if (value.empty() || !traits.has(feature)) {
+        return false;
+    }
+
+    addCvar(args, std::string(Dialect::arg(traits, feature).name.substr(1)), value);
+
+    return true;
+}
+
+void addServer(std::vector<std::string> &args, const MultiplayerSettings &mp, const Dialect::Traits &traits) {
+    addText(args, traits, Feature::serverName, mp.text(Feature::serverName));
+
+    if (addText(args, traits, Feature::password, mp.text(Feature::password))) {
+        Dialect::add(args, traits, Feature::forcePassword);
+    }
+
+    if (addText(args, traits, Feature::joinPassword, mp.text(Feature::joinPassword))) {
+        Dialect::add(args, traits, Feature::forceJoinPassword);
+    }
+
+    if (mp.unlisted) {
+        Dialect::add(args, traits, Feature::unlisted);
+    }
+
+    if (mp.noBroadcast) {
+        Dialect::add(args, traits, Feature::noBroadcast);
+    }
+
+    if (mp.upnp) {
+        Dialect::add(args, traits, Feature::upnp);
+    }
+}
+
+std::filesystem::path addHost(std::vector<std::string> &args,
+                              const MultiplayerSettings &mp,
+                              const Dialect::Traits &traits,
+                              const std::filesystem::path &save) {
+    const GameType type = played(mp.gameType, traits);
+
+    // +teamplay counts only in a deathmatch.
+    if (type == GameType::TeamDeathmatch) {
+        Dialect::add(args, traits, Feature::deathmatch);
+    }
+
+    if (const Mode *mode = modeOf(type); mode != nullptr) {
+        Dialect::add(args, traits, mode->feature);
+    }
+
+    if (mp.weapons != Weapons::Normal) {
+        Dialect::add(args, traits, mp.weapons == Weapons::Instagib ? Feature::instagib : Feature::buckshot);
+    }
+
+    // -privateserver is -server without the master server listing.
+    if (!Dialect::add(args, traits, Feature::hostPlayers, std::to_string(players(mp, traits)))) {
+        Dialect::add(args, traits, mp.listed ? Feature::hostListed : Feature::hostUnlisted);
+    }
+
+    // The port saves the limit, so a server without one is told the count of its connections.
+    const int most = maxPlayers(mp, traits);
+
+    Dialect::add(args, traits, Feature::maxPlayers, std::to_string(most > 0 ? most : players(mp, traits)));
+
+    if (!mp.port.empty()) {
+        Dialect::add(args, traits, Feature::netPort, mp.port);
+    }
+
+    for (const NetTexts::Text &text : NetTexts::ALL) {
+        if (MODE_READS.has(text.feature) && !mp.text(text.feature).empty()) {
+            Dialect::add(args, traits, text.feature, mp.text(text.feature));
+        }
+    }
+
+    addServer(args, mp, traits);
+
+    // Ports read only the first -loadgame, and the profile's own save may already be on the line.
+    if (!traits.has(Feature::savegame) || mp.savegame.empty() || !save.empty()) {
+        return {};
+    }
+
+    std::string named = Storage::loadName(mp.savegame, traits.loads);
+
+    return !named.empty() && Dialect::add(args, traits, Feature::loadgame, std::move(named))
+                   ? std::filesystem::path(mp.savegame)
+                   : std::filesystem::path();
 }
 
 void addPlayer(std::vector<std::string> &args,
@@ -143,31 +254,14 @@ void addPlayer(std::vector<std::string> &args,
     }
 }
 
-constexpr std::array LISTED_TYPES = {
-        GameType::Coop,
-        GameType::Deathmatch,
-        GameType::AltDeathmatch,
-        GameType::Deathmatch3,
-        GameType::TeamDeathmatch,
-};
-
 bool offers(const GameType type, const Dialect::Traits &traits) {
-    switch (type) {
-        case GameType::Coop:
-            return !traits.has(Feature::alwaysDeathmatch);
-        case GameType::Deathmatch:
-            return traits.has(Feature::deathmatch);
-        case GameType::AltDeathmatch:
-            return traits.has(Feature::altDeathmatch);
-        case GameType::TeamDeathmatch:
-            return traits.has(Feature::teams);
-        case GameType::Deathmatch3:
-            return traits.has(Feature::deathmatch3);
-        case GameType::None:
-            break;
+    if (type == GameType::Coop) {
+        return !traits.has(Feature::alwaysDeathmatch);
     }
 
-    return false;
+    const Mode *mode = modeOf(type);
+
+    return mode != nullptr && traits.has(mode->feature);
 }
 
 void addTuning(std::vector<std::string> &args, const MultiplayerSettings &mp, const Dialect::Traits &traits) {
@@ -222,9 +316,13 @@ bool recordsClientDemo(const Profile &profile, const Dialect::Traits &traits) {
 std::vector<GameType> gameTypes(const Dialect::Traits &traits) {
     std::vector<GameType> out;
 
-    for (const GameType type : LISTED_TYPES) {
-        if (offers(type, traits)) {
-            out.push_back(type);
+    if (offers(GameType::Coop, traits)) {
+        out.push_back(GameType::Coop);
+    }
+
+    for (const Mode &mode : MODES) {
+        if (traits.has(mode.feature)) {
+            out.push_back(mode.type);
         }
     }
 
@@ -236,13 +334,19 @@ GameType played(const GameType picked, const Dialect::Traits &traits) {
         return picked;
     }
 
-    return GameType::Deathmatch;
+    const bool cooperative = picked == GameType::Survival || picked == GameType::Invasion;
+
+    return cooperative && offers(GameType::Coop, traits) ? GameType::Coop : GameType::Deathmatch;
 }
 
 int players(const MultiplayerSettings &mp, const Dialect::Traits &traits) {
     const Dialect::Range limit = Dialect::arg(traits, Feature::hostPlayers).range;
 
     return mp.players > 0 && limit.least < limit.most ? std::clamp(mp.players, limit.least, limit.most) : mp.players;
+}
+
+int maxPlayers(const MultiplayerSettings &mp, const Dialect::Traits &traits) {
+    return std::clamp(mp.maxPlayers, 0, Dialect::arg(traits, Feature::hostPlayers).range.most);
 }
 
 bool hostsServer(const Profile &profile, const Dialect::Traits &traits) {
@@ -258,7 +362,14 @@ Dialect::Features leftOut(const Profile &profile, const Dialect::Traits &traits)
 }
 
 Dialect::Traits launched(const Profile &profile, Dialect::Traits traits) {
+    const MultiplayerSettings &mp = profile.multiplayer;
+    const Dialect::Features read = reads(played(mp.gameType, traits), traits);
+
     traits.features &= ~leftOut(profile, traits);
+
+    if (inPlay(profile, traits) && mp.players > 0) {
+        traits.features &= ~MODE_READS | read;
+    }
 
     return traits;
 }
@@ -288,6 +399,8 @@ std::filesystem::path arguments(std::vector<std::string> &args,
         loaded = addHost(args, mp, traits, save);
     } else {
         Dialect::add(args, traits, Feature::joins, mp.port.empty() ? mp.host : withoutPort(mp.host) + ":" + mp.port);
+        addText(args, traits, Feature::clientPassword, mp.text(Feature::password));
+        addText(args, traits, Feature::clientJoinPassword, mp.text(Feature::joinPassword));
     }
 
     addPlayer(args, mp, traits, hosting);

@@ -452,19 +452,19 @@ TEST_F(Multiplayer, ThePortIsWrittenAndPushed) {
 TEST_F(Multiplayer, TheFragLimitIsWrittenAndPushed) {
     on("GZDoom");
 
-    panels().setFragLimit("20");
+    panels().setNetText(Dialect::Feature::fragLimit, "20");
 
-    EXPECT_EQ(mp().fragLimit, "20");
-    EXPECT_EQ(cfg().fragLimit, "20");
+    EXPECT_EQ(mp().text(Dialect::Feature::fragLimit), "20");
+    EXPECT_EQ(cfg().netTexts.get(Dialect::Feature::fragLimit), "20");
 }
 
 TEST_F(Multiplayer, TheTimeLimitIsWrittenAndPushed) {
     on("GZDoom");
 
-    panels().setTimeLimit("10");
+    panels().setNetText(Dialect::Feature::timeLimit, "10");
 
-    EXPECT_EQ(mp().timeLimit, "10");
-    EXPECT_EQ(cfg().timeLimit, "10");
+    EXPECT_EQ(mp().text(Dialect::Feature::timeLimit), "10");
+    EXPECT_EQ(cfg().netTexts.get(Dialect::Feature::timeLimit), "10");
 }
 
 TEST_F(Multiplayer, ExtraticIsWrittenAndPushed) {
@@ -512,13 +512,30 @@ TEST_F(Multiplayer, TheSavegameIsWrittenAndPushed) {
     EXPECT_EQ(cfg().savegame, "net.zds");
 }
 
+TEST_F(Multiplayer, TheServerSettingsAreWrittenAndPushed) {
+    on("GZDoom");
+
+    panels().setWeapons(Weapons::Buckshot);
+    panels().setMaxPlayers(6);
+    panels().setUnlisted(true);
+    panels().setNoBroadcast(true);
+    panels().setUpnp(true);
+
+    EXPECT_EQ(mp().weapons, Weapons::Buckshot);
+    EXPECT_EQ(cfg().weapons, Weapons::Buckshot);
+    EXPECT_EQ(mp().maxPlayers, 6);
+    EXPECT_EQ(cfg().maxPlayers, 6);
+    EXPECT_TRUE(mp().unlisted && mp().noBroadcast && mp().upnp);
+    EXPECT_TRUE(cfg().unlisted && cfg().noBroadcast && cfg().upnp);
+}
+
 TEST_F(Multiplayer, EveryFieldIsSaved) {
     on("GZDoom");
 
     panels().setHost("10.0.0.7");
     panels().setNetPort("5030");
-    panels().setFragLimit("20");
-    panels().setTimeLimit("10");
+    panels().setNetText(Dialect::Feature::fragLimit, "20");
+    panels().setNetText(Dialect::Feature::timeLimit, "10");
     panels().setExtratic(true);
     panels().setNetmode(1);
     panels().setDup(2);
@@ -534,7 +551,7 @@ TEST_F(Multiplayer, EveryFieldIsSaved) {
 TEST_F(Multiplayer, AnyFieldSetMarksThePanelSet) {
     on("GZDoom");
 
-    panels().setFragLimit("20");
+    panels().setNetText(Dialect::Feature::fragLimit, "20");
 
     EXPECT_TRUE(cfg().multiplayerSet);
 }

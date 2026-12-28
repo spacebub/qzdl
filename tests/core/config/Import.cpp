@@ -23,6 +23,7 @@
 
 #include "Same.h"
 #include "core/config/Import.h"
+#include "core/config/NetTexts.h"
 #include "core/util/Ini.h"
 #include "support/Corpus.h"
 #include "support/Fixtures.h"
@@ -76,12 +77,20 @@ Profile carried() {
             .team = 1,
             .host = "10.0.0.7",
             .port = "5030",
-            .fragLimit = "20",
-            .timeLimit = "15",
             .savegame = "net.zds",
             .playerName = "Doomguy",
             .playerColor = "#ff8000",
     };
+    made.multiplayer.weapons = Weapons::Buckshot;
+    made.multiplayer.maxPlayers = 6;
+    made.multiplayer.unlisted = true;
+    made.multiplayer.noBroadcast = true;
+    made.multiplayer.upnp = true;
+
+    for (const NetTexts::Text &text : NetTexts::ALL) {
+        made.multiplayer.setText(text.feature, std::string("typed ") + text.key);
+    }
+
     made.replay = {
             .mode = ReplayMode::Continue,
             .playback = Playback::Timed,
@@ -318,6 +327,7 @@ TEST_F(ImportTest, ASectionGivesEveryProfileSetting) {
                                                  "extra=-fast\ndlgmode=open\ndemomode=OPEN\nsavemode=closed\n"
                                                  "gametype=2\nplayers=4\nextratic=1\nnetmode=1\ndup=2\n"
                                                  "host=10.0.0.7\nmp_port=5030\nfraglimit=20\ntimelimit=15\n"
+                                                 "weapons=1\nmaxplayers=6\nunlisted=1\npassword=secret\n"
                                                  "dmflags=1024\ndmflags2=2048\nzacompatflags=x\n"
                                                  "savegame=net.zds\nlisted=1\ngameplaymode=open\n"
                                                  "demo=2\ndemofile=run.lmp\ndemoplay=2\ncomplevel=9\nlongtics=1\n"
@@ -333,18 +343,27 @@ TEST_F(ImportTest, ASectionGivesEveryProfileSetting) {
     EXPECT_TRUE(profile.on(Switch::dialogOpen));
     EXPECT_TRUE(profile.on(Switch::replayOpen));
     EXPECT_FALSE(profile.on(Switch::saveOpen));
-    EXPECT_EQ(profile.multiplayer,
-              (MultiplayerSettings{.gameType = GameType::Deathmatch,
-                                   .extratic = true,
-                                   .listed = true,
-                                   .players = 4,
-                                   .netmode = 1,
-                                   .dup = 2,
-                                   .host = "10.0.0.7",
-                                   .port = "5030",
-                                   .fragLimit = "20",
-                                   .timeLimit = "15",
-                                   .savegame = "net.zds"}));
+
+    MultiplayerSettings want{
+            .gameType = GameType::Deathmatch,
+            .extratic = true,
+            .listed = true,
+            .players = 4,
+            .netmode = 1,
+            .dup = 2,
+            .host = "10.0.0.7",
+            .port = "5030",
+            .savegame = "net.zds",
+    };
+
+    want.weapons = Weapons::Instagib;
+    want.maxPlayers = 6;
+    want.unlisted = true;
+    want.setText(Dialect::Feature::fragLimit, "20");
+    want.setText(Dialect::Feature::timeLimit, "15");
+    want.setText(Dialect::Feature::password, "secret");
+
+    EXPECT_EQ(profile.multiplayer, want);
     EXPECT_EQ(profile.replay,
               (ReplaySettings{.mode = ReplayMode::Play,
                               .playback = Playback::Fast,
@@ -384,7 +403,7 @@ TEST_F(ImportTest, NumbersThatDoNotParseTakeTheirDefaults) {
 }
 
 TEST_F(ImportTest, StoredValuesOutOfRangeTakeTheFirstEnumerator) {
-    const Profile profile = Import::profileFromSection(sectionOf("gametype=9\ndemo=-1\ndemoplay=7\n"));
+    const Profile profile = Import::profileFromSection(sectionOf("gametype=19\ndemo=-1\ndemoplay=7\n"));
 
     EXPECT_EQ(profile.multiplayer.gameType, GameType::None);
     EXPECT_EQ(profile.replay.mode, ReplayMode::Off);

@@ -45,8 +45,8 @@ namespace Netgame {
 // The game types a host on the port can pick, in the order the list shows them.
 [[nodiscard]] std::vector<GameType> gameTypes(const Dialect::Traits &traits);
 
-// The game type the port plays for the one picked. A type the port does not offer plays as deathmatch. A port
-// that hosts no deathmatch keeps the pick, since it hosts nothing.
+// The game type the port plays for the one picked. A type the port does not offer plays as deathmatch, or as co-op
+// when it is a cooperative one. A port that hosts no deathmatch keeps the pick, since it hosts nothing.
 [[nodiscard]] GameType played(GameType picked, const Dialect::Traits &traits);
 
 // A server loads no save, records and plays back nothing, and has no player of its own.
@@ -62,13 +62,16 @@ inline constexpr Dialect::Features CLIENT_LEAVES_OUT =
 // it. 0 and below, which join, stay as they are.
 [[nodiscard]] int players(const MultiplayerSettings &mp, const Dialect::Traits &traits);
 
+// How many of those may play at once, or 0 for all.
+[[nodiscard]] int maxPlayers(const MultiplayerSettings &mp, const Dialect::Traits &traits);
+
 // Whether the launch hosts on a port that starts a server, which plays no game itself.
 [[nodiscard]] bool hostsServer(const Profile &profile, const Dialect::Traits &traits);
 
 // What the launch leaves out on a port that hosts a server, as the server or as a client of one. Empty otherwise.
 [[nodiscard]] Dialect::Features leftOut(const Profile &profile, const Dialect::Traits &traits);
 
-// The traits without what the launch leaves out.
+// The traits without what the launch leaves out and what the hosted game type does not read.
 [[nodiscard]] Dialect::Traits launched(const Profile &profile, Dialect::Traits traits);
 
 // Whether the launch runs a netgame on a port that then reads saves only from its netgame folder.

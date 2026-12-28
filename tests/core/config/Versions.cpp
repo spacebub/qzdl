@@ -50,7 +50,7 @@ namespace fs = std::filesystem;
 namespace Json = ttk::Json;
 
 // The v9 sample came from a 4.6.0 build before the release, which still said 4.5.0.
-constexpr std::array<std::string_view, 10> RELEASES{
+constexpr std::array<std::string_view, 11> RELEASES{
         "4.0.0",
         "4.1.0",
         "4.2.0",
@@ -61,6 +61,7 @@ constexpr std::array<std::string_view, 10> RELEASES{
         "4.5.0",
         "4.5.0",
         "4.6.1",
+        "4.7.2",
 };
 
 static_assert(RELEASES.size() + 1 == Versions::CURRENT, "the release of every sample before the current one");
@@ -226,6 +227,23 @@ void byDefault(Profile &profile, const std::initializer_list<Switch> which) {
 
 // Fields an older format lacks read as their default.
 void withoutWhatItLacked(Config &want, const int version) {
+    if (version < 12) {
+        for (Profile &profile : want.profiles) {
+            MultiplayerSettings &mp = profile.multiplayer;
+            const std::string frags = mp.text(Dialect::Feature::fragLimit);
+            const std::string time = mp.text(Dialect::Feature::timeLimit);
+
+            mp.weapons = Weapons::Normal;
+            mp.maxPlayers = 0;
+            mp.unlisted = false;
+            mp.noBroadcast = false;
+            mp.upnp = false;
+            mp.texts.clear();
+            mp.setText(Dialect::Feature::fragLimit, frags);
+            mp.setText(Dialect::Feature::timeLimit, time);
+        }
+    }
+
     if (version < 11) {
         want.general.groupLibrary = false;
         want.general.groupAddons = false;
@@ -682,9 +700,9 @@ TEST_F(VersionsUpgrade, ALoadHandsBackWhatTheFileSaid) {
 TEST_F(VersionsUpgrade, AFileNewerThanTheCurrentFormatIsHandedBackAsItSays) {
     Versions::Stamp stamp;
 
-    loaded(R"({"version":12,"appVersion":"5.0.0"})", &stamp);
+    loaded(R"({"version":13,"appVersion":"5.0.0"})", &stamp);
 
-    EXPECT_EQ(stamp.version, 12);
+    EXPECT_EQ(stamp.version, 13);
     EXPECT_EQ(stamp.release, "5.0.0");
 }
 

@@ -57,6 +57,28 @@ enum class GameType : std::uint8_t {
 
     // Weapons stay and items respawn. Hosted as plain deathmatch where a port has no such game.
     Deathmatch3,
+
+    // Skulltag and Zandronum.
+    Survival,
+    Invasion,
+    Duel,
+    Terminator,
+    LastManStanding,
+    TeamLastManStanding,
+    Possession,
+    TeamPossession,
+    TeamGame,
+    CaptureTheFlag,
+    OneFlagCtf,
+    Skulltag,
+    Domination,
+};
+
+// The one weapon a server hands out in place of those on the map.
+enum class Weapons : std::uint8_t {
+    Normal,
+    Instagib,
+    Buckshot,
 };
 
 // Which side of a netgame this profile is on. Worked out from the settings rather
@@ -105,9 +127,13 @@ struct EnvVariable {
 
 // A value read off the disk, which may be anything at all.
 constexpr GameType gameTypeOf(const int stored) {
-    return stored >= 0 && std::cmp_less_equal(stored, std::to_underlying(GameType::Deathmatch3))
+    return stored >= 0 && std::cmp_less_equal(stored, std::to_underlying(GameType::Domination))
                    ? static_cast<GameType>(stored)
                    : GameType::None;
+}
+
+constexpr Weapons weaponsOf(const int stored) {
+    return stored >= 0 && stored <= 2 ? static_cast<Weapons>(stored) : Weapons::Normal;
 }
 
 constexpr ReplayMode replayModeOf(const int stored) {
@@ -128,6 +154,7 @@ constexpr Playback playbackOf(const int stored) {
 
 struct MultiplayerSettings {
     GameType gameType{GameType::None};
+    Weapons weapons{Weapons::Normal};
 
     // -extratic, which the port either gets or does not.
     bool extratic{false};
@@ -135,7 +162,16 @@ struct MultiplayerSettings {
     // Advertise on the master server. Chocolate line only.
     bool listed{false};
 
+    // A Zandronum server lists and announces itself unless told not to.
+    bool unlisted{false};
+    bool noBroadcast{false};
+    bool upnp{false};
+
     int players{0};
+
+    // How many of them may play at once. 0 for all.
+    int maxPlayers{0};
+
     int netmode{-1};
     int dup{0};
 
@@ -144,13 +180,17 @@ struct MultiplayerSettings {
 
     std::string host;
     std::string port;
-    std::string fragLimit;
-    std::string timeLimit;
     std::string savegame;
 
     // Empty leaves them to the port. A color is #rrggbb.
     std::string playerName{};
     std::string playerColor{};
+
+    // The settings NetTexts lists. The passwords are those a host asks for and a joining player answers with.
+    Sparse<Dialect::Feature> texts{};
+
+    [[nodiscard]] const std::string &text(const Dialect::Feature feature) const { return texts.get(feature); }
+    void setText(const Dialect::Feature feature, std::string value) { texts.set(feature, std::move(value)); }
 
     friend bool operator==(const MultiplayerSettings &, const MultiplayerSettings &) = default;
 };

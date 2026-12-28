@@ -113,10 +113,19 @@ constexpr Traits ZDOOM_TRAITS = defined({
         .line = PortLine::zdoom28,
 });
 
+constexpr Features ZANDRONUM_MODES = survival | invasion | duel | terminator | lastManStanding | teamLms | possession
+                                     | teamPossession | teamGame | captureTheFlag | oneFlagCtf | skulltagMode
+                                     | domination | instagib | buckshot | pointLimit | winLimit | duelLimit | waveLimit
+                                     | lives | coopTimeLimit;
+
+constexpr Features ZANDRONUM_SERVER = hostsServer | maxPlayers | serverName | password | forcePassword | joinPassword
+                                      | forceJoinPassword | clientPassword | clientJoinPassword | unlisted | noBroadcast
+                                      | upnp;
+
 // ZDoom 2.8 underneath, with flag words of its own and +team only once a client is in.
 constexpr Traits ZANDRONUM_TRAITS = defined({
         .features = ZDOOM_FAMILY | zadmflags | lmsWeapons | lmsSpectators | zacompatflags | signedWords | stdoutSwitch
-                    | corpseGibs | hostsServer | clientDemo,
+                    | corpseGibs | clientDemo | ZANDRONUM_MODES | ZANDRONUM_SERVER,
         .changes = ZANDRONUM_CHANGES,
         .addons = ZDOOM_ADDONS,
         .dialect = Dialect::zandronum,
@@ -207,12 +216,14 @@ constexpr Releases<VKDOOM_RANGES.size()> VKDOOM_RELEASES(GZDOOM_TRAITS, VKDOOM_R
 constexpr Era SKULLTAG_0_98A{.lacks = dmflags3 | savesWhereRun | saveDirSetting};
 
 // -noautoload, -shotdir, -stdout and compatflags2 are read from 0.98a. Before it some flag bits are missing but none
-// mean other things. 7z archives load from 0.98a too.
-constexpr Era SKULLTAG_0_97D = older(SKULLTAG_0_98A,
-                                     {
-                                             .lacks = noAutoload | shotdir | stdoutSwitch | compatflags2,
-                                             .addons = SKULLTAG_TRAITS.addons & ~Addons::Type::sevenZip,
-                                     });
+// mean other things. 7z archives load from 0.98a too. Domination, sv_maxlives, -upnp and the co-op time limit came
+// during 0.97d.
+constexpr Era SKULLTAG_0_97D = older(
+        SKULLTAG_0_98A,
+        {
+                .lacks = noAutoload | shotdir | stdoutSwitch | compatflags2 | domination | lives | upnp | coopTimeLimit,
+                .addons = SKULLTAG_TRAITS.addons & ~Addons::Type::sevenZip,
+        });
 
 // Each row starts at the first release it describes. An older release runs as the oldest row.
 constexpr std::array SKULLTAG_RANGES = std::to_array<VersionRange>({

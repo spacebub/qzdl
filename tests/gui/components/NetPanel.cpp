@@ -27,6 +27,7 @@
 #include "ttk/toolkit/controls/GlyphButton.h"
 #include "ttk/toolkit/controls/Label.h"
 #include "ttk/toolkit/controls/MultistateSwitch.h"
+#include "ttk/toolkit/controls/Select.h"
 #include "ttk/toolkit/controls/Stepper.h"
 #include "ttk/toolkit/controls/TextBox.h"
 #include "ttk/toolkit/controls/Toggle.h"
@@ -114,11 +115,52 @@ protected:
 
     ttk::GlyphButton &reset() { return *static_cast<ttk::GlyphButton *>(_panel->tools()->children()[1].get()); }
 
-    ttk::MultistateSwitch &gameType() { return *parts::all<ttk::MultistateSwitch>(_panel)[1]; }
+    ttk::Select &gameType() { return *parts::captioned<ttk::Select>(_panel, "Game type"); }
+
+    // The game type the list shows as picked.
+    GameType shownType() {
+        const std::vector<GameType> &types = State::get().cfg.gameTypes;
+        const int at = gameType().current();
+
+        return at >= 0 && std::cmp_less(at, types.size()) ? types[static_cast<size_t>(at)] : GameType::None;
+    }
+
+    // Steps through the list far enough to reach its end from anywhere.
+    void toTheEnd(const int code) {
+        for (int step = 0; step < 20; step++) {
+            press(gameType(), code);
+        }
+    }
+
+    ttk::MultistateSwitch &weapons() { return *parts::all<ttk::MultistateSwitch>(_panel)[1]; }
 
     ttk::MultistateSwitch &netmode() { return *parts::all<ttk::MultistateSwitch>(_panel)[2]; }
 
     ttk::MultistateSwitch &extratic() { return *parts::all<ttk::MultistateSwitch>(_panel)[3]; }
+
+    // How many play at once on a server, below its connections.
+    ttk::Stepper &playing() { return *parts::hinted<ttk::Stepper>(_panel, "The rest watch until a place is free"); }
+
+    // The toggles of the server section come after Public.
+    ttk::Toggle &onMaster() { return *parts::all<ttk::Toggle>(_panel)[1]; }
+
+    ttk::Toggle &onLan() { return *parts::all<ttk::Toggle>(_panel)[2]; }
+
+    ttk::Toggle &upnp() { return *parts::all<ttk::Toggle>(_panel)[3]; }
+
+    // The captions of the limits shown, in order.
+    std::vector<std::string> limits() {
+        std::vector<std::string> out;
+
+        for (const char *caption :
+             {"Frag limit", "Point limit", "Win limit", "Duel limit", "Wave limit", "Lives", "Time limit"}) {
+            if (parts::visibleToTheRoot(&field(caption))) {
+                out.emplace_back(caption);
+            }
+        }
+
+        return out;
+    }
 
     ttk::Field &field(const std::string &caption) { return *parts::captioned<ttk::Field>(_panel, caption); }
 
@@ -278,7 +320,10 @@ TEST_F(NetPanelTest, HostingSaysForHowManyOnWhichPort) {
 }
 
 TEST_F(NetPanelTest, HostingShowsTheGameAndItsRules) {
-    make(hosting());
+    Config what = hosting();
+
+    what.profiles.front().multiplayer.gameType = GameType::Deathmatch;
+    make(std::move(what));
 
     EXPECT_TRUE(parts::visibleToTheRoot(&gameType()));
     EXPECT_TRUE(parts::visibleToTheRoot(&field("Frag limit")));
@@ -339,14 +384,14 @@ TEST_F(NetPanelTest, TypingTheRulesWritesThem) {
     type(field("Frag limit"), "20");
     type(field("Time limit"), "15");
 
-    EXPECT_EQ(settings().fragLimit, "20");
-    EXPECT_EQ(settings().timeLimit, "15");
+    EXPECT_EQ(settings().text(Dialect::Feature::fragLimit), "20");
+    EXPECT_EQ(settings().text(Dialect::Feature::timeLimit), "15");
 }
 
 TEST_F(NetPanelTest, TheFieldsShowWhatIsSet) {
     Config what = hosting();
 
-    what.profiles.front().multiplayer.fragLimit = "50";
+    what.profiles.front().multiplayer.setText(Dialect::Feature::fragLimit, "50");
     make(std::move(what));
 
     EXPECT_EQ(field("Frag limit").text(), "50");
@@ -381,9 +426,9 @@ TEST_F(NetPanelTest, AStepperTakesATypedNumber) {
     EXPECT_EQ(settings().dup, 3);
 }
 
-TEST_F(NetPanelTest, TheGameTypeSwitchPicksDeathmatch) {
+TEST_F(NetPanelTest, TheGameTypeListPicksDeathmatch) {
     make(hosting());
-    press(gameType(), Code::Right);
+    press(gameType(), Code::Down);
 
     EXPECT_EQ(settings().gameType, GameType::Deathmatch);
 }
@@ -623,7 +668,7 @@ TEST_F(NetPanelTest, HostingOnZandronumSaysItStartsAServer) {
     EXPECT_EQ(note().text(),
               "This port starts a server when it hosts, and plays no game itself. To play, join it from another "
               "profile.");
-    EXPECT_NE(parts::hinted<ttk::Stepper>(_panel, "The most players the server lets in"), nullptr);
+    EXPECT_NE(parts::hinted<ttk::Stepper>(_panel, "The most people the server lets in"), nullptr);
 }
 
 TEST_F(NetPanelTest, HostingOnGzdoomCountsThisMachineAmongThePlayers) {
@@ -666,9 +711,9 @@ TEST_F(NetPanelTest, ACountAboveThePortLimitShowsAsTheLimit) {
 TEST_F(NetPanelTest, AServerStepperStopsAtThePlayerLimitOfThePort) {
     for (const auto &[file, most] : {std::pair{"zandronum", 64}, std::pair{"skulltag", 32}}) {
         make(hosting(file, most - 1));
-        parts::click(ui(), *parts::all<ttk::GlyphButton>(&stepper("Players"))[1]);
+        parts::click(ui(), *parts::all<ttk::GlyphButton>(&stepper("Connections"))[1]);
         sync();
-        parts::click(ui(), *parts::all<ttk::GlyphButton>(&stepper("Players"))[1]);
+        parts::click(ui(), *parts::all<ttk::GlyphButton>(&stepper("Connections"))[1]);
 
         EXPECT_EQ(settings().players, most) << file;
     }
@@ -711,7 +756,7 @@ TEST_F(NetPanelTest, TeamDeathmatchIsOfferedOnlyWithTeams) {
     make(hosting("gzdoom"));
 
     for (int step = 0; step < 4; step++) {
-        press(gameType(), Code::Right);
+        press(gameType(), Code::Down);
     }
 
     EXPECT_EQ(settings().gameType, GameType::TeamDeathmatch);
@@ -719,7 +764,7 @@ TEST_F(NetPanelTest, TeamDeathmatchIsOfferedOnlyWithTeams) {
     make(hosting("chocolate-doom"));
 
     for (int step = 0; step < 4; step++) {
-        press(gameType(), Code::Right);
+        press(gameType(), Code::Down);
     }
 
     EXPECT_EQ(settings().gameType, GameType::AltDeathmatch);
@@ -749,7 +794,7 @@ TEST_F(NetPanelTest, ThePlayerRowShowsOnlyForTheZdoomFamily) {
     make(joining("gzdoom", "10.0.0.7"));
 
     EXPECT_TRUE(parts::visibleToTheRoot(&field("Player name")));
-    EXPECT_TRUE(note().text().contains("name, color and team"));
+    EXPECT_TRUE(note().text().contains("goes along with this player"));
 
     make(joining("chocolate-doom", "10.0.0.7"));
 
@@ -862,32 +907,32 @@ TEST_F(NetPanelTest, TeamDeathmatchWithoutTeamsShowsAsDeathmatch) {
     what.profiles.front().multiplayer.gameType = GameType::TeamDeathmatch;
     make(std::move(what));
 
-    EXPECT_EQ(gameType().current(), static_cast<int>(GameType::Deathmatch));
+    EXPECT_EQ(shownType(), GameType::Deathmatch);
 }
 
 TEST_F(NetPanelTest, WoofOffersDeathmatchThree) {
     make(hosting("woof"));
-    press(gameType(), Code::End);
+    toTheEnd(Code::Down);
 
     EXPECT_EQ(settings().gameType, GameType::Deathmatch3);
-    EXPECT_EQ(gameType().current(), static_cast<int>(GameType::Deathmatch3));
+    EXPECT_EQ(shownType(), GameType::Deathmatch3);
 }
 
 TEST_F(NetPanelTest, StrifeShowsAStoredCoopAsDeathmatch) {
     make(hosting("chocolate-strife"));
 
-    EXPECT_EQ(gameType().current(), static_cast<int>(GameType::Deathmatch));
+    EXPECT_EQ(shownType(), GameType::Deathmatch);
     EXPECT_EQ(settings().gameType, GameType::Coop);
 
-    press(gameType(), Code::End);
+    toTheEnd(Code::Down);
 
     EXPECT_EQ(settings().gameType, GameType::AltDeathmatch);
 
-    press(gameType(), Code::Home);
+    toTheEnd(Code::Up);
 
     EXPECT_EQ(settings().gameType, GameType::Deathmatch) << "Strife offers no co-op";
 
-    press(gameType(), Code::Right);
+    press(gameType(), Code::Down);
 
     EXPECT_EQ(settings().gameType, GameType::AltDeathmatch);
 }
@@ -898,14 +943,14 @@ TEST_F(NetPanelTest, HereticShowsAStoredAltDeathmatchAsDeathmatch) {
     what.profiles.front().multiplayer.gameType = GameType::AltDeathmatch;
     make(std::move(what));
 
-    EXPECT_EQ(gameType().current(), static_cast<int>(GameType::Deathmatch));
+    EXPECT_EQ(shownType(), GameType::Deathmatch);
     EXPECT_EQ(settings().gameType, GameType::AltDeathmatch);
 
-    press(gameType(), Code::Home);
+    toTheEnd(Code::Up);
 
     EXPECT_EQ(settings().gameType, GameType::Coop);
 
-    press(gameType(), Code::End);
+    toTheEnd(Code::Down);
 
     EXPECT_EQ(settings().gameType, GameType::Deathmatch) << "Heretic offers no alt deathmatch";
 }
@@ -916,9 +961,157 @@ TEST_F(NetPanelTest, ChocolateOffersNoDeathmatchThreeAndShowsItAsDeathmatch) {
     what.profiles.front().multiplayer.gameType = GameType::Deathmatch3;
     make(std::move(what));
 
-    EXPECT_EQ(gameType().current(), static_cast<int>(GameType::Deathmatch));
+    EXPECT_EQ(shownType(), GameType::Deathmatch);
 
-    press(gameType(), Code::End);
+    toTheEnd(Code::Down);
 
     EXPECT_EQ(settings().gameType, GameType::AltDeathmatch);
+}
+
+TEST_F(NetPanelTest, EveryPortPicksTheGameTypeFromAList) {
+    for (const char *file : {"gzdoom", "zandronum", "chocolate-doom", "woof"}) {
+        make(hosting(file));
+
+        EXPECT_TRUE(parts::visibleToTheRoot(&gameType())) << file;
+        EXPECT_EQ(shownType(), GameType::Coop) << file;
+    }
+}
+
+TEST_F(NetPanelTest, AHostSeesOnlyTheLimitsItsGameTypeReads) {
+    using Captions = std::vector<std::string>;
+
+    const auto shown = [this](const char *file, const GameType type) {
+        Config what = hosting(file);
+
+        what.profiles.front().multiplayer.gameType = type;
+        make(std::move(what));
+
+        return limits();
+    };
+
+    EXPECT_EQ(shown("gzdoom", GameType::Coop), Captions{});
+    EXPECT_EQ(shown("gzdoom", GameType::Deathmatch), (Captions{"Frag limit", "Time limit"}));
+    EXPECT_EQ(shown("chocolate-doom", GameType::Deathmatch), (Captions{"Time limit"}));
+    EXPECT_EQ(shown("zandronum", GameType::Coop), (Captions{"Time limit"}));
+    EXPECT_EQ(shown("zandronum", GameType::Duel), (Captions{"Frag limit", "Duel limit", "Time limit"}));
+    EXPECT_EQ(shown("zandronum", GameType::Invasion), (Captions{"Wave limit", "Lives"}));
+    EXPECT_EQ(shown("zandronum", GameType::TeamLastManStanding), (Captions{"Win limit", "Lives"}));
+    EXPECT_EQ(shown("zandronum", GameType::CaptureTheFlag), (Captions{"Point limit", "Time limit"}));
+}
+
+TEST_F(NetPanelTest, ATypedLimitIsKept) {
+    Config what = hosting("zandronum");
+
+    what.profiles.front().multiplayer.gameType = GameType::Invasion;
+    make(std::move(what));
+    type(*field("Wave limit").input(), "12");
+    type(*field("Lives").input(), "3");
+
+    EXPECT_EQ(settings().text(Dialect::Feature::waveLimit), "12");
+    EXPECT_EQ(settings().text(Dialect::Feature::lives), "3");
+}
+
+TEST_F(NetPanelTest, WeaponsArePickedOnlyWhereAModeHandsThemOut) {
+    Config what = hosting("zandronum");
+
+    what.profiles.front().multiplayer.gameType = GameType::Duel;
+    make(std::move(what));
+    press(weapons(), Code::Right);
+
+    EXPECT_TRUE(parts::visibleToTheRoot(&weapons()));
+    EXPECT_EQ(settings().weapons, Weapons::Instagib);
+
+    make(hosting("zandronum"));
+
+    EXPECT_FALSE(parts::visibleToTheRoot(&weapons())) << "co-op";
+
+    make(hosting("gzdoom"));
+
+    EXPECT_FALSE(parts::visibleToTheRoot(&weapons()));
+}
+
+TEST_F(NetPanelTest, AServerSetsWhoConnectsAndWhoPlays) {
+    make(hosting("zandronum", 8));
+    type(*parts::all<ttk::TextBox>(&stepper("Connections")).front(), "12");
+    type(*parts::all<ttk::TextBox>(&playing()).front(), "4");
+
+    sync();
+
+    EXPECT_FALSE(parts::visibleToTheRoot(&stepper("Players"))) << "the count of a port without a server";
+    EXPECT_TRUE(parts::visibleToTheRoot(&playing()));
+    EXPECT_EQ(settings().players, 12);
+    EXPECT_EQ(settings().maxPlayers, 4);
+    EXPECT_EQ(said().text(), "for 12 connections, on port 5029");
+}
+
+TEST_F(NetPanelTest, AServerIsNamedLockedAndListed) {
+    make(hosting("zandronum"));
+
+    ASSERT_TRUE(parts::visibleToTheRoot(&field("Name")));
+    EXPECT_TRUE(onMaster().checked);
+    EXPECT_TRUE(onLan().checked);
+    EXPECT_FALSE(upnp().checked);
+
+    type(*field("Name").input(), "Phobos");
+    parts::click(ui(), onMaster());
+    parts::click(ui(), onLan());
+    parts::click(ui(), upnp());
+    sync();
+
+    EXPECT_EQ(settings().text(Dialect::Feature::serverName), "Phobos");
+    EXPECT_TRUE(settings().unlisted);
+    EXPECT_TRUE(settings().noBroadcast);
+    EXPECT_TRUE(settings().upnp);
+}
+
+TEST_F(NetPanelTest, AServerPasswordTooShortForThePortSaysWhatHappens) {
+    make(hosting("zandronum"));
+
+    const auto said = [this] {
+        const std::vector<ttk::Label *> labels = parts::all<ttk::Label>(_panel);
+
+        return std::ranges::any_of(labels,
+                                   [](const ttk::Label *each) { return each->text().starts_with("Too short"); });
+    };
+
+    type(*field("Name").input(), "E1");
+    sync();
+
+    EXPECT_FALSE(said());
+
+    settings().setText(Dialect::Feature::password, "abcd");
+    ProfilePanels::pushMultiplayer();
+    sync();
+
+    EXPECT_TRUE(said());
+
+    settings().setText(Dialect::Feature::password, "abcde");
+    ProfilePanels::pushMultiplayer();
+    sync();
+
+    EXPECT_FALSE(said());
+}
+
+TEST_F(NetPanelTest, OnlyAPortThatHostsAServerShowsTheServerSettings) {
+    make(hosting("gzdoom"));
+
+    EXPECT_FALSE(parts::visibleToTheRoot(&field("Name")));
+    EXPECT_FALSE(parts::visibleToTheRoot(&stepper("Connections")));
+
+    make(joining("zandronum", "10.0.0.7"));
+
+    EXPECT_FALSE(parts::visibleToTheRoot(&field("Name")));
+}
+
+TEST_F(NetPanelTest, OnlyAPortThatHostsAServerAsksAJoiningPlayerForPasswords) {
+    const auto asked = [this](const char *file) {
+        make(joining(file, "10.0.0.7"));
+
+        return parts::visibleToTheRoot(&field("Password to play"));
+    };
+
+    EXPECT_TRUE(asked("zandronum"));
+    EXPECT_TRUE(asked("skulltag"));
+    EXPECT_FALSE(asked("gzdoom"));
+    EXPECT_FALSE(asked("chocolate-doom"));
 }

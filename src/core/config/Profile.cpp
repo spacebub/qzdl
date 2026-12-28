@@ -24,6 +24,7 @@
 #include <utility>
 
 #include "core/config/Groups.h"
+#include "core/config/NetTexts.h"
 #include "core/config/NonDefault.h"
 #include "core/config/Profile.h"
 #include "core/config/Schema.h"
@@ -259,10 +260,6 @@ void readMultiplayer(yyjson_val *obj, MultiplayerSettings &m) {
             m.host = Json::as_string(val);
         } else if (key == ProfileKey::PORT) {
             m.port = Json::as_string(val);
-        } else if (key == ProfileKey::FRAG_LIMIT) {
-            m.fragLimit = Json::as_string(val);
-        } else if (key == ProfileKey::TIME_LIMIT) {
-            m.timeLimit = Json::as_string(val);
         } else if (key == ProfileKey::SAVEGAME) {
             m.savegame = Json::as_string(val);
         } else if (key == ProfileKey::LISTED) {
@@ -273,6 +270,23 @@ void readMultiplayer(yyjson_val *obj, MultiplayerSettings &m) {
             m.playerColor = Json::as_string(val);
         } else if (key == ProfileKey::TEAM) {
             m.team = Json::as_int(val, m.team);
+        } else if (key == ProfileKey::WEAPONS) {
+            m.weapons = weaponsOf(Json::as_int(val));
+        } else if (key == ProfileKey::MAX_PLAYERS) {
+            m.maxPlayers = Json::as_int(val);
+        } else if (key == ProfileKey::UNLISTED) {
+            m.unlisted = Json::as_bool(val);
+        } else if (key == ProfileKey::NO_BROADCAST) {
+            m.noBroadcast = Json::as_bool(val);
+        } else if (key == ProfileKey::UPNP) {
+            m.upnp = Json::as_bool(val);
+        } else {
+            // NOLINTNEXTLINE(readability-qualified-auto): the MSVC array iterator is a class, not a pointer.
+            const auto text = std::ranges::find(NetTexts::ALL, key, &NetTexts::Text::key);
+
+            if (text != NetTexts::ALL.end()) {
+                m.setText(text->feature, Json::as_string(val));
+            }
         }
     });
 }
@@ -487,13 +501,24 @@ yyjson_mut_val *Profile::toJson(const Json::Builder &builder) const {
     put.field(mp, ProfileKey::DUP, multiplayer.dup, fresh.multiplayer.dup);
     put.field(mp, ProfileKey::HOST, multiplayer.host, fresh.multiplayer.host);
     put.field(mp, ProfileKey::PORT, multiplayer.port, fresh.multiplayer.port);
-    put.field(mp, ProfileKey::FRAG_LIMIT, multiplayer.fragLimit, fresh.multiplayer.fragLimit);
-    put.field(mp, ProfileKey::TIME_LIMIT, multiplayer.timeLimit, fresh.multiplayer.timeLimit);
     put.field(mp, ProfileKey::SAVEGAME, multiplayer.savegame, fresh.multiplayer.savegame);
     put.field(mp, ProfileKey::LISTED, multiplayer.listed, fresh.multiplayer.listed);
     put.field(mp, ProfileKey::PLAYER_NAME, multiplayer.playerName, fresh.multiplayer.playerName);
     put.field(mp, ProfileKey::PLAYER_COLOR, multiplayer.playerColor, fresh.multiplayer.playerColor);
     put.field(mp, ProfileKey::TEAM, multiplayer.team, fresh.multiplayer.team);
+    put.field(mp,
+              ProfileKey::WEAPONS,
+              static_cast<int>(multiplayer.weapons),
+              static_cast<int>(fresh.multiplayer.weapons));
+    put.field(mp, ProfileKey::MAX_PLAYERS, multiplayer.maxPlayers, fresh.multiplayer.maxPlayers);
+    put.field(mp, ProfileKey::UNLISTED, multiplayer.unlisted, fresh.multiplayer.unlisted);
+    put.field(mp, ProfileKey::NO_BROADCAST, multiplayer.noBroadcast, fresh.multiplayer.noBroadcast);
+    put.field(mp, ProfileKey::UPNP, multiplayer.upnp, fresh.multiplayer.upnp);
+
+    for (const NetTexts::Text &text : NetTexts::ALL) {
+        put.field(mp, text.key, multiplayer.text(text.feature), fresh.multiplayer.text(text.feature));
+    }
+
     put.filled(obj, ProfileKey::MULTIPLAYER, mp);
 
     yyjson_mut_val *demo = builder.new_object();

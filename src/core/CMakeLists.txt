@@ -12,6 +12,7 @@ add_library(qzdl_core STATIC
         config/Import.cpp
         config/Import.h
         config/NonDefault.h
+        config/NetTexts.h
         config/Options.h
         config/Profile.cpp
         config/Profile.h

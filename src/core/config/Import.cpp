@@ -24,6 +24,7 @@
 #include "ttk/system/Text.h"
 
 #include "core/config/Import.h"
+#include "core/config/NetTexts.h"
 #include "core/config/Schema.h"
 
 using namespace ttk;
@@ -154,13 +155,20 @@ Profile Import::profileFromSection(const Ini::Section &section) {
     mp.dup = sectionInt(section, IniKey::DUP, 0);
     mp.host = section.get(IniKey::HOST);
     mp.port = section.get(IniKey::MP_PORT);
-    mp.fragLimit = section.get(IniKey::FRAG_LIMIT);
-    mp.timeLimit = section.get(IniKey::TIME_LIMIT);
     mp.savegame = section.get(IniKey::SAVEGAME);
     mp.listed = sectionInt(section, IniKey::LISTED, 0) != 0;
     mp.playerName = section.get(IniKey::PLAYER_NAME);
     mp.playerColor = section.get(IniKey::PLAYER_COLOR);
     mp.team = sectionInt(section, IniKey::TEAM, -1);
+    mp.weapons = weaponsOf(sectionInt(section, IniKey::WEAPONS, 0));
+    mp.maxPlayers = sectionInt(section, IniKey::MAX_PLAYERS, 0);
+    mp.unlisted = sectionInt(section, IniKey::UNLISTED, 0) != 0;
+    mp.noBroadcast = sectionInt(section, IniKey::NO_BROADCAST, 0) != 0;
+    mp.upnp = sectionInt(section, IniKey::UPNP, 0) != 0;
+
+    for (const NetTexts::Text &text : NetTexts::ALL) {
+        mp.setText(text.feature, section.get(text.iniKey));
+    }
 
     ReplaySettings &replay = profile.replay;
 
@@ -234,8 +242,6 @@ void Import::profileToSection(const Profile &profile, Ini::Section &section) {
 
     setIfSet(section, IniKey::HOST, mp.host);
     setIfSet(section, IniKey::MP_PORT, mp.port);
-    setIfSet(section, IniKey::FRAG_LIMIT, mp.fragLimit);
-    setIfSet(section, IniKey::TIME_LIMIT, mp.timeLimit);
     setIfSet(section, IniKey::SAVEGAME, mp.savegame);
     section.set(IniKey::GAME_TYPE, std::to_string(static_cast<int>(mp.gameType)));
     section.set(IniKey::PLAYERS, std::to_string(mp.players));
@@ -246,6 +252,15 @@ void Import::profileToSection(const Profile &profile, Ini::Section &section) {
     setIfSet(section, IniKey::PLAYER_NAME, mp.playerName);
     setIfSet(section, IniKey::PLAYER_COLOR, mp.playerColor);
     section.set(IniKey::TEAM, std::to_string(mp.team));
+    section.set(IniKey::WEAPONS, std::to_string(static_cast<int>(mp.weapons)));
+    section.set(IniKey::MAX_PLAYERS, std::to_string(mp.maxPlayers));
+    section.set(IniKey::UNLISTED, mp.unlisted ? IniValue::ON : IniValue::OFF);
+    section.set(IniKey::NO_BROADCAST, mp.noBroadcast ? IniValue::ON : IniValue::OFF);
+    section.set(IniKey::UPNP, mp.upnp ? IniValue::ON : IniValue::OFF);
+
+    for (const NetTexts::Text &text : NetTexts::ALL) {
+        setIfSet(section, text.iniKey, mp.text(text.feature));
+    }
 
     const ReplaySettings &replay = profile.replay;
 

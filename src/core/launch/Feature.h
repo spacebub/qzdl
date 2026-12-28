@@ -19,6 +19,7 @@
 #pragma once
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
 
 namespace Dialect {
@@ -190,6 +191,53 @@ enum class Feature : std::uint8_t {
     // Hosting starts a server that plays no game itself. The player count caps who may join.
     hostsServer,
 
+    // The game modes of Skulltag and Zandronum.
+    survival,
+    invasion,
+    duel,
+    terminator,
+    lastManStanding,
+    teamLms,
+    possession,
+    teamPossession,
+    teamGame,
+    captureTheFlag,
+    oneFlagCtf,
+    skulltagMode,
+    domination,
+
+    // Everyone gets one weapon, in any mode but the cooperative ones.
+    instagib,
+    buckshot,
+
+    pointLimit,
+    winLimit,
+    duelLimit,
+    waveLimit,
+    lives,
+
+    // The time limit ends a co-op map too. The rest read it only in deathmatch.
+    coopTimeLimit,
+
+    // Caps who plays at once, below the count that may connect.
+    maxPlayers,
+
+    serverName,
+
+    // A server asks for the passwords only with the force switches set.
+    password,
+    forcePassword,
+    joinPassword,
+    forceJoinPassword,
+
+    // What a client answers with.
+    clientPassword,
+    clientJoinPassword,
+
+    unlisted,
+    noBroadcast,
+    upnp,
+
     coopSpawns,
     coopPreset,
     alwaysApplyDmflags,
@@ -300,10 +348,8 @@ enum class Feature : std::uint8_t {
     count,
 };
 
-static_assert(static_cast<unsigned>(Feature::count) <= 128, "the features fit two 64 bit words");
-
 struct Features {
-    std::array<std::uint64_t, 2> words{};
+    std::array<std::uint64_t, 3> words{};
 
     constexpr Features() = default;
 
@@ -320,21 +366,25 @@ struct Features {
     }
 
     constexpr Features &operator|=(const Features other) {
-        words[0] |= other.words[0];
-        words[1] |= other.words[1];
+        for (std::size_t at = 0; at < words.size(); ++at) {
+            words[at] |= other.words[at];
+        }
 
         return *this;
     }
 
     constexpr Features &operator&=(const Features other) {
-        words[0] &= other.words[0];
-        words[1] &= other.words[1];
+        for (std::size_t at = 0; at < words.size(); ++at) {
+            words[at] &= other.words[at];
+        }
 
         return *this;
     }
 
     friend constexpr bool operator==(const Features &, const Features &) = default;
 };
+
+static_assert(static_cast<std::size_t>(Feature::count) <= Features().words.size() * 64, "every feature has a bit");
 
 [[nodiscard]] constexpr Features operator|(Features left, const Features right) {
     return left |= right;
@@ -349,8 +399,9 @@ struct Features {
 }
 
 [[nodiscard]] constexpr Features operator~(Features all) {
-    all.words[0] = ~all.words[0];
-    all.words[1] = ~all.words[1];
+    for (std::uint64_t &word : all.words) {
+        word = ~word;
+    }
 
     return all;
 }

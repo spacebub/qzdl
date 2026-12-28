@@ -69,13 +69,16 @@ void ProfilePanels::pushMultiplayer() {
     state.gameType = mp.gameType;
     state.host = mp.host;
     state.netPort = mp.port;
-    state.fragLimit = mp.fragLimit;
-    state.timeLimit = mp.timeLimit;
     state.extratic = mp.extratic;
     state.netmode = mp.netmode;
     state.dup = mp.dup;
     state.savegame = mp.savegame;
     state.listed = mp.listed;
+    state.weapons = mp.weapons;
+    state.unlisted = mp.unlisted;
+    state.noBroadcast = mp.noBroadcast;
+    state.upnp = mp.upnp;
+    state.netTexts = mp.texts;
     state.playerName = mp.playerName;
     state.playerColor = mp.playerColor;
     state.team = mp.team;
@@ -86,6 +89,7 @@ void ProfilePanels::pushMultiplayer() {
 
     state.features = traits.features;
     state.players = Netgame::players(mp, traits);
+    state.maxPlayers = Netgame::maxPlayers(mp, traits);
     state.netFeatures = launched.features;
     state.gameTypes = Netgame::gameTypes(launched);
     state.gameTypePlayed = Netgame::played(mp.gameType, launched);
@@ -326,6 +330,12 @@ void ProfilePanels::setMultiplayerOpen(const bool value) const {
     _hub->profile().push();
 }
 
+void ProfilePanels::multiplayerChanged() const {
+    _hub->scheduleSave();
+    pushMultiplayer();
+    _hub->profile().pushCommand();
+}
+
 void ProfilePanels::setNetRole(const NetRole value) {
     MultiplayerSettings &mp = multiplayer();
 
@@ -383,90 +393,77 @@ void ProfilePanels::setHost(const std::string &value) {
 
 void ProfilePanels::setNetPort(const std::string &value) const {
     multiplayer().port = value;
-
-    _hub->scheduleSave();
-    pushMultiplayer();
-    _hub->profile().pushCommand();
+    multiplayerChanged();
 }
 
-void ProfilePanels::setFragLimit(const std::string &value) const {
-    multiplayer().fragLimit = value;
-
-    _hub->scheduleSave();
-    pushMultiplayer();
-    _hub->profile().pushCommand();
+void ProfilePanels::setNetText(const Dialect::Feature feature, const std::string &value) const {
+    multiplayer().setText(feature, value);
+    multiplayerChanged();
 }
 
-void ProfilePanels::setTimeLimit(const std::string &value) const {
-    multiplayer().timeLimit = value;
+void ProfilePanels::setWeapons(const Weapons value) const {
+    multiplayer().weapons = value;
+    multiplayerChanged();
+}
 
-    _hub->scheduleSave();
-    pushMultiplayer();
-    _hub->profile().pushCommand();
+void ProfilePanels::setMaxPlayers(const int value) const {
+    multiplayer().maxPlayers = value;
+    multiplayerChanged();
+}
+
+void ProfilePanels::setUnlisted(const bool value) const {
+    multiplayer().unlisted = value;
+    multiplayerChanged();
+}
+
+void ProfilePanels::setNoBroadcast(const bool value) const {
+    multiplayer().noBroadcast = value;
+    multiplayerChanged();
+}
+
+void ProfilePanels::setUpnp(const bool value) const {
+    multiplayer().upnp = value;
+    multiplayerChanged();
 }
 
 void ProfilePanels::setExtratic(const bool value) const {
     multiplayer().extratic = value;
-
-    _hub->scheduleSave();
-    pushMultiplayer();
-    _hub->profile().pushCommand();
+    multiplayerChanged();
 }
 
 void ProfilePanels::setNetmode(const int value) const {
     multiplayer().netmode = value;
-
-    _hub->scheduleSave();
-    pushMultiplayer();
-    _hub->profile().pushCommand();
+    multiplayerChanged();
 }
 
 void ProfilePanels::setDup(const int value) const {
     multiplayer().dup = value;
-
-    _hub->scheduleSave();
-    pushMultiplayer();
-    _hub->profile().pushCommand();
+    multiplayerChanged();
 }
 
 void ProfilePanels::setListed(const bool value) const {
     multiplayer().listed = value;
-
-    _hub->scheduleSave();
-    pushMultiplayer();
-    _hub->profile().pushCommand();
+    multiplayerChanged();
 }
 
 void ProfilePanels::setSavegame(const std::string &value) const {
     multiplayer().savegame = value;
-
-    _hub->scheduleSave();
-    pushMultiplayer();
-    _hub->profile().pushCommand();
+    multiplayerChanged();
 }
 
 void ProfilePanels::setPlayerName(const std::string &value) const {
     multiplayer().playerName = value;
-
-    _hub->scheduleSave();
-    pushMultiplayer();
-    _hub->profile().pushCommand();
+    multiplayerChanged();
 }
 
 void ProfilePanels::setPlayerColor(const std::string &value) const {
     multiplayer().playerColor = value;
-
-    _hub->scheduleSave();
-    pushMultiplayer();
-    _hub->profile().pushCommand();
+    multiplayerChanged();
 }
 
 void ProfilePanels::setTeam(const int value) const {
     multiplayer().team = value < 0 ? -1 : value;
-
-    _hub->scheduleSave();
-    pushMultiplayer();
-    _hub->profile().pushCommand();
+    multiplayerChanged();
 }
 
 void ProfilePanels::clearMultiplayer() {

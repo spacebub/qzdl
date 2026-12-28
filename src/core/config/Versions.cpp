@@ -181,6 +181,7 @@ constexpr std::array STEPS = std::to_array<Step>({
         {9, "4.6.0", toNine},
         {10, "4.6.1", nullptr},
         {11, "4.7.0", nullptr},
+        {12, "4.8.0", nullptr},
 });
 
 static_assert(STEPS.front().to == 2 && STEPS.back().to == Versions::CURRENT,

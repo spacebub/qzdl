@@ -6,9 +6,14 @@
 
 - The file browser and the Add files dialog gray out files the source port cannot load and mark them unsupported. A drop leaves such files out and says so
 - Folders can be picked as add-ons only on ports that load folders
+- Every Zandronum and Skulltag game mode can be hosted, with instagib and buckshot and the limit on points, wins, duels, waves or lives that the mode uses
+- A Zandronum or Skulltag server can get a name, passwords to connect and to play, a separate limit on players, and switches for the server list, the local network and UPnP
+- Passwords can be set for joining a Zandronum or Skulltag server. ZDL4 keeps them as plain text, and they show in the command line
 
 ### Changed
 
+- The game type of a hosted game is picked from a list
+- Hosting shows and passes only the limits the game type uses, so co-op no longer offers a frag limit
 - The port no longer gets add-ons it cannot load. They stay in the profile, marked unsupported, and load again when you go back to a port that takes them
 - The map list shows only maps from add-ons the port loads
 - Woof, Nugget Doom, Cherry Doom, Nyan Doom, Eternity and ZDoom list more versions. If you picked one by hand, check that it still matches yours

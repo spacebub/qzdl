@@ -408,13 +408,20 @@ struct Cfg {
     int players = 0;
     std::string host;
     std::string netPort;
-    std::string fragLimit;
-    std::string timeLimit;
     bool extratic = false;
     int netmode = 0;
     int dup = 0;
     std::string savegame;
     bool listed = false;
+    Weapons weapons{};
+    int maxPlayers = 0;
+    bool unlisted = false;
+    bool noBroadcast = false;
+    bool upnp = false;
+
+    // The settings NetTexts lists, as typed.
+    Sparse<Dialect::Feature> netTexts;
+
     std::string playerName;
     std::string playerColor;
     int team = -1;

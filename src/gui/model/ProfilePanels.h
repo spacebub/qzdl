@@ -42,8 +42,15 @@ public:
     void setPlayers(int value);
     void setHost(const std::string &value);
     void setNetPort(const std::string &value) const;
-    void setFragLimit(const std::string &value) const;
-    void setTimeLimit(const std::string &value) const;
+
+    // One of the settings NetTexts lists.
+    void setNetText(Dialect::Feature feature, const std::string &value) const;
+
+    void setWeapons(Weapons value) const;
+    void setMaxPlayers(int value) const;
+    void setUnlisted(bool value) const;
+    void setNoBroadcast(bool value) const;
+    void setUpnp(bool value) const;
     void setExtratic(bool value) const;
     void setNetmode(int value) const;
     void setDup(int value) const;
@@ -87,6 +94,9 @@ public:
     void refreshSaves();
 
 private:
+    // Saves and shows a multiplayer setting that nothing outside the panel and the command line reads.
+    void multiplayerChanged() const;
+
     static void pushFlagFields(const Profile &profile);
     void pushCompatibility(const Profile &profile, const Dialect::Traits &traits);
     static void pushOptionFields(const Profile &profile, const Dialect::Traits &traits);

@@ -21,6 +21,7 @@
 #include <string>
 #include <string_view>
 #include <system_error>
+#include <utility>
 #include <vector>
 
 #include "ttk/draw/Glyphs.h"
@@ -46,8 +47,6 @@ constexpr int NETMODE_PORT = -1;
 
 constexpr std::string_view SAVE_LEFT_OUT = "The save from the Saves panel is left out, since the port reads netgame "
                                            "saves only from the netgame save folder.";
-
-using Choice = MultistateSwitch::Choice;
 
 struct Swatch {
     std::string_view name;
@@ -83,6 +82,32 @@ std::string_view typeLabel(const GameType type) {
             return "Deathmatch 3.0";
         case GameType::TeamDeathmatch:
             return "Team deathmatch";
+        case GameType::Survival:
+            return "Survival";
+        case GameType::Invasion:
+            return "Invasion";
+        case GameType::Duel:
+            return "Duel";
+        case GameType::Terminator:
+            return "Terminator";
+        case GameType::LastManStanding:
+            return "Last man standing";
+        case GameType::TeamLastManStanding:
+            return "Team last man standing";
+        case GameType::Possession:
+            return "Possession";
+        case GameType::TeamPossession:
+            return "Team possession";
+        case GameType::TeamGame:
+            return "Team game";
+        case GameType::CaptureTheFlag:
+            return "Capture the flag";
+        case GameType::OneFlagCtf:
+            return "One-flag CTF";
+        case GameType::Skulltag:
+            return "Skulltag";
+        case GameType::Domination:
+            return "Domination";
         case GameType::None:
             break;
     }
@@ -90,17 +115,20 @@ std::string_view typeLabel(const GameType type) {
     return {};
 }
 
-std::vector<Choice> choicesOf(const std::vector<GameType> &types) {
-    std::vector<Choice> out;
+std::vector<std::string> labelsOf(const std::vector<GameType> &types) {
+    std::vector<std::string> out;
 
     out.reserve(types.size());
 
     for (const GameType type : types) {
-        out.push_back({.value = static_cast<int>(type), .label = std::string(typeLabel(type))});
+        out.emplace_back(typeLabel(type));
     }
 
     return out;
 }
+
+// The server puts the word password in place of a shorter one.
+constexpr size_t SHORTEST_PASSWORD = 5;
 
 // A swatch, Custom for any other color, or -1 for none.
 int swatchOf(const std::string &color) {
@@ -124,6 +152,30 @@ int swatchOf(const std::string &color) {
 namespace components {
 
 using Dialect::Feature;
+
+NetPanel::Typed NetPanel::typed(Box *row, const Feature feature, const std::string &label, const double share) {
+    Field *field = row->append(std::make_unique<Field>(
+            label, [this, feature](const std::string &value) { _reach->config.panels().setNetText(feature, value); }));
+
+    field->stretch = share;
+    field->minWidth = 0.0;
+
+    return {.feature = feature, .field = field};
+}
+
+void NetPanel::show(const std::vector<Typed> &fields) {
+    const State::Cfg &cfg = State::get().cfg;
+
+    for (const Typed &each : fields) {
+        const std::string &text = cfg.netTexts.get(each.feature);
+
+        each.field->set_visible(cfg.netFeatures.has(each.feature));
+
+        if (each.field->text() != text) {
+            each.field->set_text(text);
+        }
+    }
+}
 
 NetPanel::NetPanel(Reach *reach)
     : SummaryPanel("Multiplayer", [reach](const bool open) { reach->config.panels().setMultiplayerOpen(open); }),
@@ -164,21 +216,45 @@ NetPanel::NetPanel(Reach *reach)
     _note->font(400, Theme::fontSmall)->tone(&Theme::Palette::faint)->wrap();
 
     // Hosting.
-    _hosting = body->append(Box::row());
-    _hosting->spacing(20.0)->cross(Box::Place::End);
+    _hosting = body->append(std::make_unique<Wrap>());
+    _hosting->spacing(20.0, 12.0);
 
-    Box *type = _hosting->append(Box::column());
+    _gameType = _hosting->append(std::make_unique<Select>("Game type", [this](const int index) {
+        if (index >= 0 && std::cmp_less(index, _typesOffered.size())) {
+            _reach->config.panels().setGameType(_typesOffered[static_cast<size_t>(index)]);
+        }
+    }));
 
-    type->spacing(6.0);
-    type->append(std::make_unique<Label>("Game type"))->section();
+    _gameType->fixedWidth = 210.0;
 
-    _gameType = type->append(std::make_unique<MultistateSwitch>(
-            [this](const int value) { _reach->config.panels().setGameType(static_cast<GameType>(value)); }));
+    Box *weapons = _hosting->append(Box::column());
+
+    weapons->spacing(6.0);
+    weapons->append(std::make_unique<Label>("Weapons"))->section();
+
+    _weapons = weapons->append(std::make_unique<MultistateSwitch>(
+            [this](const int value) { _reach->config.panels().setWeapons(static_cast<Weapons>(value)); }));
+
+    _weapons->set_options({
+            {.value = static_cast<int>(Weapons::Normal), .label = "Normal"},
+            {.value = static_cast<int>(Weapons::Instagib), .label = "Instagib"},
+            {.value = static_cast<int>(Weapons::Buckshot), .label = "Buckshot"},
+    });
 
     _players = _hosting->append(std::make_unique<Stepper>(
             "Players", [this](const int value) { _reach->config.panels().setPlayers(value); }));
 
-    _players->editable()->fixedWidth = 170.0;
+    _players->editable()->tooltip("How many the game is opened for, this machine included")->fixedWidth = 170.0;
+
+    _connections = _hosting->append(std::make_unique<Stepper>(
+            "Connections", [this](const int value) { _reach->config.panels().setPlayers(value); }));
+
+    _connections->editable()->tooltip("The most people the server lets in")->fixedWidth = 150.0;
+
+    _playing = _hosting->append(std::make_unique<Stepper>(
+            "Players", [this](const int value) { _reach->config.panels().setMaxPlayers(value); }));
+
+    _playing->clearable(0, "All")->editable()->tooltip("The rest watch until a place is free")->fixedWidth = 150.0;
 
     _netPort = _hosting->append(std::make_unique<Field>(
             "Listen on port", [this](const std::string &value) { _reach->config.panels().setNetPort(value); }));
@@ -198,8 +274,6 @@ NetPanel::NetPanel(Reach *reach)
                     "keeps it to whoever has the address";
     _listed->fixedHeight = Theme::control;
 
-    _hosting->append(std::make_unique<Spacer>());
-
     // Joining.
     _joining = body->append(Box::row());
     _joining->spacing(12.0);
@@ -210,6 +284,18 @@ NetPanel::NetPanel(Reach *reach)
             [this](const std::string &value) { _reach->config.panels().setNetPort(value); }));
 
     _address->stretch = 1.0;
+
+    _answerRow = body->append(Box::row());
+    _answerRow->spacing(12.0);
+
+    _answers = {
+            typed(_answerRow, Feature::password, "Password to connect", 1.0),
+            typed(_answerRow, Feature::joinPassword, "Password to play", 1.0),
+    };
+
+    for (const Typed &each : _answers) {
+        each.field->placeholder("None");
+    }
 
     // This player, on either side.
     _player = body->append(Box::row());
@@ -275,17 +361,21 @@ NetPanel::NetPanel(Reach *reach)
 
     limits->spacing(12.0)->cross(Box::Place::Start);
 
-    _fragLimit = limits->append(std::make_unique<Field>(
-            "Frag limit", [this](const std::string &value) { _reach->config.panels().setFragLimit(value); }));
+    _limits = {
+            typed(limits, Feature::fragLimit, "Frag limit", 1.0),
+            typed(limits, Feature::pointLimit, "Point limit", 1.0),
+            typed(limits, Feature::winLimit, "Win limit", 1.0),
+            typed(limits, Feature::duelLimit, "Duel limit", 1.0),
+            typed(limits, Feature::waveLimit, "Wave limit", 1.0),
+            typed(limits, Feature::lives, "Lives", 1.0),
+            typed(limits, Feature::timeLimit, "Time limit", 1.0),
+    };
 
-    _fragLimit->placeholder("None")->mono();
-    _fragLimit->stretch = 1.0;
+    for (const Typed &each : _limits) {
+        each.field->placeholder(each.feature == Feature::lives ? Dialect::PORTS_OWN : "None")->mono();
+    }
 
-    _timeLimit = limits->append(std::make_unique<Field>(
-            "Time limit", [this](const std::string &value) { _reach->config.panels().setTimeLimit(value); }));
-
-    _timeLimit->placeholder("None")->mono()->note("In minutes");
-    _timeLimit->stretch = 1.0;
+    _limits.back().field->note("In minutes");
 
     _savegame = _rules->append(std::make_unique<Field>(
             "Start from a save", [this](const std::string &value) { _reach->config.panels().setSavegame(value); }));
@@ -317,6 +407,39 @@ NetPanel::NetPanel(Reach *reach)
     _saveClash = _rules->append(std::make_unique<Label>(""));
 
     _saveClash->font(400, Theme::fontSmall)->tone(&Theme::Palette::warning)->wrap();
+
+    // The server a Zandronum host starts.
+    _serverRows = body->append(Box::column());
+    _serverRows->spacing(12.0);
+
+    _serverRows->append(std::make_unique<Rule>());
+    _serverRows->append(std::make_unique<Label>("Server"))->section();
+
+    Box *named = _serverRows->append(Box::row());
+
+    named->spacing(12.0)->cross(Box::Place::Start);
+
+    // The port saves all three in its settings, so an empty field leaves what it has.
+    _server = {
+            typed(named, Feature::serverName, "Name", 2.0),
+            typed(named, Feature::password, "Password to connect", 1.0),
+            typed(named, Feature::joinPassword, "Password to play", 1.0),
+    };
+
+    for (const Typed &each : _server) {
+        each.field->placeholder(Dialect::PORTS_OWN);
+    }
+
+    Wrap *reachable = _serverRows->append(std::make_unique<Wrap>());
+
+    reachable->spacing(24.0, 12.0);
+
+    _onMaster = reachable->append(std::make_unique<Toggle>(
+            "List on the master server", [this](const bool on) { _reach->config.panels().setUnlisted(!on); }));
+    _onLan = reachable->append(std::make_unique<Toggle>(
+            "Announce on the local network", [this](const bool on) { _reach->config.panels().setNoBroadcast(!on); }));
+    _upnp = reachable->append(std::make_unique<Toggle>("Open the port on the router (UPnP)",
+                                                       [this](const bool on) { _reach->config.panels().setUpnp(on); }));
 
     // The connection, which folds on its own.
     _tuning = body->append(Box::column());
@@ -382,7 +505,9 @@ std::string NetPanel::summary() {
     }
 
     if (cfg.netRole == NetRole::Host) {
-        return (features.has(Feature::hostPlayers) ? "for " + std::to_string(cfg.players) + " players"
+        const std::string_view who = features.has(Feature::hostsServer) ? " connections" : " players";
+
+        return (features.has(Feature::hostPlayers) ? "for " + std::to_string(cfg.players).append(who)
                                                    : "open to others")
                + (cfg.netPort.empty() ? "" : ", on port " + cfg.netPort);
     }
@@ -452,7 +577,17 @@ void NetPanel::sync() {
 
     _hosting->set_visible(hosting);
     _joining->set_visible(joining);
-    _rules->set_visible(hosting);
+
+    show(_limits);
+    show(_server);
+    show(_answers);
+
+    const bool limited = std::ranges::any_of(_limits, [](const Typed &each) { return each.field->visible(); });
+
+    _limits.front().field->parent()->set_visible(limited);
+    _rules->set_visible(hosting && (limited || features.has(Feature::savegame)));
+    _serverRows->set_visible(hosting && features.has(Feature::hostsServer));
+    _answerRow->set_visible(joining && features.has(Feature::clientPassword));
 
     if (cfg.netRole == NetRole::Alone) {
         _note->set_visible(true);
@@ -475,8 +610,8 @@ void NetPanel::sync() {
         _note->set_visible(true);
         _note->set_text(cfg.host.empty() ? "Without an address there is nothing to join, and the profile "
                                            "launches a single player game."
-                        : features.has(Feature::player) ? "How the game is played is the host's to decide. The name, "
-                                                          "color and team below go along with this player."
+                        : features.has(Feature::player) ? "How the game is played is the host's to decide. What is set "
+                                                          "below goes along with this player."
                                                         : "How the game is played is the host's to decide, so "
                                                           "there is nothing else to set on this side.");
         _note->tone(cfg.host.empty() ? &Theme::Palette::warning : &Theme::Palette::faint);
@@ -491,10 +626,15 @@ void NetPanel::sync() {
 
     if (cfg.gameTypes != _typesOffered) {
         _typesOffered = cfg.gameTypes;
-        _gameType->set_options(choicesOf(_typesOffered));
+        _gameType->set_options(labelsOf(_typesOffered));
     }
 
-    _gameType->set_current(static_cast<int>(cfg.gameTypePlayed));
+    const auto type = std::ranges::find(_typesOffered, cfg.gameTypePlayed);
+
+    _gameType->set_current(type == _typesOffered.end() ? -1 : static_cast<int>(type - _typesOffered.begin()));
+
+    _weapons->parent()->set_visible(features.has(Feature::instagib));
+    _weapons->set_current(static_cast<int>(cfg.weapons));
 
     const int swatch = swatchOf(cfg.playerColor);
 
@@ -525,11 +665,34 @@ void NetPanel::sync() {
     _team->set_current(cfg.team);
     _team->tooltip(joining ? "Counts only when the host plays team deathmatch" : "The side this player takes");
 
-    _players->set_visible(features.has(Feature::hostPlayers));
-    _players->range(cfg.playerRange.least, cfg.playerRange.most);
-    _players->tooltip(features.has(Feature::hostsServer) ? "The most players the server lets in"
-                                                         : "How many the game is opened for, this machine included");
+    const bool server = features.has(Feature::hostsServer);
+
+    _players->set_visible(features.has(Feature::hostPlayers) && !server);
+    _connections->set_visible(server);
+    _playing->set_visible(features.has(Feature::maxPlayers));
+
+    for (Stepper *each : {_players, _connections, _playing}) {
+        each->range(cfg.playerRange.least, cfg.playerRange.most);
+    }
+
     _players->set_value(cfg.players);
+    _connections->set_value(cfg.players);
+    _playing->set_value(cfg.maxPlayers);
+
+    const auto noted = [&cfg](const Typed &each, const std::string_view otherwise) {
+        const size_t length = cfg.netTexts.get(each.feature).size();
+
+        each.field->note(length > 0 && length < SHORTEST_PASSWORD ? "Too short, the server would use \"password\""
+                                                                  : otherwise);
+    };
+
+    noted(_server[1], "Five characters or more");
+    noted(_server[2], "Without it people can only watch");
+
+    _onMaster->set_checked(!cfg.unlisted);
+    _onLan->set_checked(!cfg.noBroadcast);
+    _upnp->set_visible(features.has(Feature::upnp));
+    _upnp->set_checked(cfg.upnp);
 
     _listed->parent()->set_visible(features.has(Feature::hostListed));
     _listed->set_checked(cfg.listed);
@@ -539,8 +702,6 @@ void NetPanel::sync() {
     }
 
     _address->set(cfg.host, cfg.netPort);
-
-    _fragLimit->set_visible(features.has(Feature::fragLimit));
 
     _savegame->set_visible(features.has(Feature::savegame));
     _savegame->set_icon_hint(apart ? "Open the netgame save folder" : "Browse");
@@ -559,14 +720,6 @@ void NetPanel::sync() {
                                : "The Saves panel names a save too. A port loads only one, and the save from the "
                                  "Saves panel wins.");
     _saveClash->set_visible(features.has(Feature::savegame) && profileSave && (apart || !cfg.savegame.empty()));
-
-    if (_fragLimit->text() != cfg.fragLimit) {
-        _fragLimit->set_text(cfg.fragLimit);
-    }
-
-    if (_timeLimit->text() != cfg.timeLimit) {
-        _timeLimit->set_text(cfg.timeLimit);
-    }
 
     if (_savegame->text() != cfg.savegame) {
         _savegame->set_text(cfg.savegame);

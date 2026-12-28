@@ -126,8 +126,8 @@ TEST(Netgame, AZdoomHostSetsEveryCvarInOrder) {
     MultiplayerSettings mp = hosting(GameType::Deathmatch, 2);
 
     mp.port = "5029";
-    mp.fragLimit = "20";
-    mp.timeLimit = "10";
+    mp.setText(Dialect::Feature::fragLimit, "20");
+    mp.setText(Dialect::Feature::timeLimit, "10");
 
     EXPECT_EQ(argumentsOf("gzdoom", mp),
               (Strings{"-deathmatch",
@@ -169,7 +169,7 @@ TEST(Netgame, AServerLoadsNoSaveAndHasNoPlayerOfItsOwn) {
     mp.playerColor = "#ff8000";
 
     for (const char *file : {"zandronum", "skulltag"}) {
-        EXPECT_EQ(argumentsOf(file, mp), (Strings{"-host", "2"})) << file;
+        EXPECT_EQ(argumentsOf(file, mp), (Strings{"-host", "2", "+sv_maxplayers", "2"})) << file;
     }
 }
 
@@ -183,7 +183,7 @@ TEST(Netgame, AServerAndItsClientsTuneNoTics) {
         mp->dup = 3;
     }
 
-    EXPECT_EQ(argumentsOf("zandronum", host), (Strings{"-host", "2"}));
+    EXPECT_EQ(argumentsOf("zandronum", host), (Strings{"-host", "2", "+sv_maxplayers", "2"}));
     EXPECT_EQ(argumentsOf("zandronum", client), (Strings{"-connect", "10.0.0.9"}));
 }
 
@@ -244,8 +244,8 @@ TEST(Netgame, AChocolateHostIsAPrivateServerUnlessListed) {
 TEST(Netgame, AChocolateHostTimesWithTimerAndSkipsZdoomCvars) {
     MultiplayerSettings mp = hosting(GameType::Deathmatch, 2);
 
-    mp.fragLimit = "20";
-    mp.timeLimit = "10";
+    mp.setText(Dialect::Feature::fragLimit, "20");
+    mp.setText(Dialect::Feature::timeLimit, "10");
     mp.savegame = "net.dsg";
     mp.extratic = true;
     mp.netmode = 1;
@@ -397,13 +397,13 @@ TEST(Netgame, ZandronumPlaysTeamsButTakesNoTeamPick) {
 
 TEST(Netgame, SkulltagJoinsAServerWithConnect) {
     EXPECT_EQ(argumentsOf("skulltag", joining("10.0.0.9", "10667")), (Strings{"-connect", "10.0.0.9:10667"}));
-    EXPECT_EQ(argumentsOf("skulltag", hosting(GameType::Coop)), (Strings{"-host", "4"}));
+    EXPECT_EQ(argumentsOf("skulltag", hosting(GameType::Coop)), (Strings{"-host", "4", "+sv_maxplayers", "4"}));
 }
 
 TEST(Netgame, AHostIsOpenedForNoMoreThanThePortTakes) {
     EXPECT_EQ(argumentsOf("gzdoom", hosting(GameType::Coop, 40)), (Strings{"-host", "8"}));
-    EXPECT_EQ(argumentsOf("zandronum", hosting(GameType::Coop, 40)), (Strings{"-host", "40"}));
-    EXPECT_EQ(argumentsOf("skulltag", hosting(GameType::Coop, 40)), (Strings{"-host", "32"}));
+    EXPECT_EQ(argumentsOf("zandronum", hosting(GameType::Coop, 40)), (Strings{"-host", "40", "+sv_maxplayers", "40"}));
+    EXPECT_EQ(argumentsOf("skulltag", hosting(GameType::Coop, 40)), (Strings{"-host", "32", "+sv_maxplayers", "32"}));
     EXPECT_EQ(argumentsOf("gzdoom", hosting(GameType::Coop, 3)), (Strings{"-host", "3"}));
 
     const MultiplayerSettings joiner = joining("10.0.0.9");
@@ -503,4 +503,165 @@ TEST(Netgame, ANameStartingWithAPlusStaysOneArgumentWithItsQuotesEscaped) {
     const Strings args = argumentsOf("gzdoom", mp);
 
     EXPECT_NE(std::ranges::find(args, "+name \"+say \\\"hi\\\"\""), args.end());
+}
+
+TEST(Netgame, ZandronumOffersEveryModeInTheOrderOfTheList) {
+    using enum GameType;
+
+    const std::vector want{
+            Coop,
+            Survival,
+            Invasion,
+            Deathmatch,
+            AltDeathmatch,
+            TeamDeathmatch,
+            Duel,
+            Terminator,
+            LastManStanding,
+            TeamLastManStanding,
+            Possession,
+            TeamPossession,
+            TeamGame,
+            CaptureTheFlag,
+            OneFlagCtf,
+            Skulltag,
+            Domination,
+    };
+
+    EXPECT_EQ(offered("zandronum"), want);
+    EXPECT_EQ(offered("skulltag"), want);
+}
+
+TEST(Netgame, EachZandronumModeIsHostedWithItsOwnSwitch) {
+    using enum GameType;
+
+    const std::vector<std::pair<GameType, Strings>> modes{
+            {Survival, {"+survival", "1"}},
+            {Invasion, {"+invasion", "1"}},
+            {Duel, {"-duel"}},
+            {Terminator, {"-terminator"}},
+            {LastManStanding, {"-lastmanstanding"}},
+            {TeamLastManStanding, {"-teamlms"}},
+            {Possession, {"-possession"}},
+            {TeamPossession, {"-teampossession"}},
+            {TeamGame, {"-teamgame"}},
+            {CaptureTheFlag, {"-ctf"}},
+            {OneFlagCtf, {"-oneflagctf"}},
+            {Skulltag, {"-skulltag"}},
+            {Domination, {"+domination", "1"}},
+    };
+
+    for (const auto &[type, spelled] : modes) {
+        Strings want = spelled;
+
+        want.insert(want.end(), {"-host", "4", "+sv_maxplayers", "4"});
+
+        EXPECT_EQ(argumentsOf("zandronum", hosting(type)), want) << spelled.front();
+        EXPECT_EQ(played("gzdoom", type), type == Survival || type == Invasion ? Coop : Deathmatch) << spelled.front();
+    }
+}
+
+TEST(Netgame, AHostPassesOnlyTheLimitsItsGameTypeReads) {
+    using Dialect::Feature;
+    using enum GameType;
+
+    const auto passed = [](const char *file, const GameType type) {
+        MultiplayerSettings mp = hosting(type);
+
+        mp.weapons = Weapons::Instagib;
+
+        for (const Feature each : {
+                     Feature::fragLimit,
+                     Feature::pointLimit,
+                     Feature::winLimit,
+                     Feature::duelLimit,
+                     Feature::waveLimit,
+                     Feature::lives,
+                     Feature::timeLimit,
+             }) {
+            mp.setText(each, "7");
+        }
+
+        Strings out;
+
+        for (const std::string &each : argumentsOf(file, mp)) {
+            if (each.ends_with("limit") || each.ends_with("lives") || each == "+instagib") {
+                out.push_back(each);
+            }
+        }
+
+        return out;
+    };
+
+    EXPECT_EQ(passed("gzdoom", Coop), Strings{});
+    EXPECT_EQ(passed("gzdoom", TeamDeathmatch), (Strings{"fraglimit", "timelimit"}));
+    EXPECT_EQ(passed("zandronum", Coop), (Strings{"timelimit"}));
+    EXPECT_EQ(passed("zandronum", Survival), (Strings{"+sv_maxlives"}));
+    EXPECT_EQ(passed("zandronum", Invasion), (Strings{"+wavelimit", "+sv_maxlives"}));
+    EXPECT_EQ(passed("zandronum", Duel), (Strings{"+instagib", "fraglimit", "timelimit", "+duellimit"}));
+    EXPECT_EQ(passed("zandronum", LastManStanding), (Strings{"+instagib", "timelimit", "+winlimit", "+sv_maxlives"}));
+    EXPECT_EQ(passed("zandronum", TeamLastManStanding), (Strings{"+instagib", "+winlimit", "+sv_maxlives"}));
+    EXPECT_EQ(passed("zandronum", Domination), (Strings{"+instagib", "timelimit", "+pointlimit"}));
+}
+
+TEST(Netgame, AServerTakesItsNamePasswordsAndListing) {
+    MultiplayerSettings mp = hosting(GameType::Coop, 8);
+
+    mp.maxPlayers = 4;
+    mp.unlisted = true;
+    mp.noBroadcast = true;
+    mp.upnp = true;
+    mp.setText(Dialect::Feature::serverName, "Phobos base");
+    mp.setText(Dialect::Feature::password, "hunter22");
+    mp.setText(Dialect::Feature::joinPassword, "-letmein");
+
+    EXPECT_EQ(argumentsOf("zandronum", mp),
+              (Strings{"-host",
+                       "8",
+                       "+sv_maxplayers",
+                       "4",
+                       "+sv_hostname",
+                       "Phobos base",
+                       "+sv_password",
+                       "hunter22",
+                       "+sv_forcepassword",
+                       "1",
+                       "+sv_joinpassword \"-letmein\"",
+                       "+sv_forcejoinpassword",
+                       "1",
+                       "-private",
+                       "-nobroadcast",
+                       "-upnp"}));
+    EXPECT_EQ(argumentsOf("gzdoom", mp), (Strings{"-host", "8"}));
+}
+
+TEST(Netgame, AZandronumClientAnswersWithThePasswords) {
+    MultiplayerSettings mp = joining("10.0.0.9");
+
+    mp.setText(Dialect::Feature::serverName, "Phobos");
+    mp.setText(Dialect::Feature::password, "hunter22");
+    mp.setText(Dialect::Feature::joinPassword, "letmein");
+
+    EXPECT_EQ(argumentsOf("zandronum", mp),
+              (Strings{"-connect", "10.0.0.9", "+cl_password", "hunter22", "+cl_joinpassword", "letmein"}));
+    EXPECT_EQ(argumentsOf("gzdoom", mp), (Strings{"-join", "10.0.0.9"}));
+}
+
+TEST(Netgame, AServerWithoutAPlayerLimitLiftsTheOneThePortSaved) {
+    MultiplayerSettings mp = hosting(GameType::Coop, 8);
+
+    mp.maxPlayers = 4;
+
+    EXPECT_EQ(argumentsOf("zandronum", mp), (Strings{"-host", "8", "+sv_maxplayers", "4"}));
+
+    mp.maxPlayers = 0;
+
+    EXPECT_EQ(argumentsOf("zandronum", mp), (Strings{"-host", "8", "+sv_maxplayers", "8"}));
+}
+
+TEST(Netgame, ACooperativeModeAPortLacksPlaysAsCoop) {
+    EXPECT_EQ(played("uzdoom", GameType::Survival), GameType::Coop);
+    EXPECT_EQ(played("chocolate-doom", GameType::Invasion), GameType::Coop);
+    EXPECT_EQ(played("chocolate-strife", GameType::Survival), GameType::Deathmatch) << "Strife has no co-op";
+    EXPECT_EQ(played("uzdoom", GameType::Duel), GameType::Deathmatch);
 }

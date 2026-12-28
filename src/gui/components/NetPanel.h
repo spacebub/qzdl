@@ -28,6 +28,7 @@
 #include "ttk/toolkit/controls/Toggle.h"
 #include "ttk/toolkit/layout/Box.h"
 #include "ttk/toolkit/layout/Collapsible.h"
+#include "ttk/toolkit/layout/Wrap.h"
 
 #include "core/config/Profile.h"
 #include "gui/components/HostField.h"
@@ -50,21 +51,41 @@ private:
     // What the connection heading says while it is folded away.
     [[nodiscard]] static std::string tuningSummary();
 
+    // A field for one of the settings NetTexts lists.
+    struct Typed {
+        Dialect::Feature feature;
+        ttk::Field *field;
+    };
+
+    [[nodiscard]] Typed typed(ttk::Box *row, Dialect::Feature feature, const std::string &label, double share);
+
+    // Shows the settings of the fields whose feature the launch takes.
+    static void show(const std::vector<Typed> &fields);
+
     Reach *_reach;
 
     ttk::MultistateSwitch *_role = nullptr;
     ttk::GlyphButton *_reset = nullptr;
-    ttk::MultistateSwitch *_gameType = nullptr;
+    ttk::Select *_gameType = nullptr;
+    ttk::MultistateSwitch *_weapons = nullptr;
     ttk::Stepper *_players = nullptr;
+    ttk::Stepper *_connections = nullptr;
+    ttk::Stepper *_playing = nullptr;
     ttk::Field *_netPort = nullptr;
     ttk::Toggle *_listed = nullptr;
     HostField *_address = nullptr;
-    ttk::Field *_fragLimit = nullptr;
-    ttk::Field *_timeLimit = nullptr;
+    std::vector<Typed> _limits;
+    std::vector<Typed> _server;
+    std::vector<Typed> _answers;
+    ttk::Toggle *_onMaster = nullptr;
+    ttk::Toggle *_onLan = nullptr;
+    ttk::Toggle *_upnp = nullptr;
+    ttk::Box *_serverRows = nullptr;
+    ttk::Box *_answerRow = nullptr;
     ttk::Field *_savegame = nullptr;
     ttk::Label *_saveClash = nullptr;
     ttk::Label *_note = nullptr;
-    ttk::Box *_hosting = nullptr;
+    ttk::Wrap *_hosting = nullptr;
     ttk::Box *_joining = nullptr;
     ttk::Box *_player = nullptr;
     ttk::Field *_playerName = nullptr;

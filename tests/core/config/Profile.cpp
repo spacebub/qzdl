@@ -25,6 +25,7 @@
 #include "ttk/system/Json.h"
 
 #include "Same.h"
+#include "core/config/NetTexts.h"
 #include "core/config/Profile.h"
 
 namespace {
@@ -84,12 +85,20 @@ Profile full() {
             .team = 3,
             .host = "10.0.0.7",
             .port = "5030",
-            .fragLimit = "20",
-            .timeLimit = "15",
             .savegame = "net.zds",
             .playerName = "Doomguy",
             .playerColor = "#ff8000",
     };
+    made.multiplayer.weapons = Weapons::Buckshot;
+    made.multiplayer.maxPlayers = 6;
+    made.multiplayer.unlisted = true;
+    made.multiplayer.noBroadcast = true;
+    made.multiplayer.upnp = true;
+
+    for (const NetTexts::Text &text : NetTexts::ALL) {
+        made.multiplayer.setText(text.feature, std::string("typed ") + text.key);
+    }
+
     made.replay = {
             .mode = ReplayMode::Play,
             .playback = Playback::Fast,
@@ -296,7 +305,7 @@ TEST(ProfileFromJson, BooleansAcceptNumbersAndText) {
 }
 
 TEST(ProfileFromJson, AnUnknownGameTypeIsNone) {
-    EXPECT_EQ(parsed(R"({"multiplayer":{"gameType":7}})").multiplayer.gameType, GameType::None);
+    EXPECT_EQ(parsed(R"({"multiplayer":{"gameType":19}})").multiplayer.gameType, GameType::None);
     EXPECT_EQ(parsed(R"({"multiplayer":{"gameType":-1}})").multiplayer.gameType, GameType::None);
 }
 
@@ -492,7 +501,11 @@ TEST(ProfileEnums, StoredValuesMapToTheirEnumerators) {
 TEST(ProfileEnums, StoredValuesOutOfRangeMapToTheFirst) {
     EXPECT_EQ(gameTypeOf(-1), GameType::None);
     EXPECT_EQ(gameTypeOf(5), GameType::Deathmatch3);
-    EXPECT_EQ(gameTypeOf(6), GameType::None);
+    EXPECT_EQ(gameTypeOf(18), GameType::Domination);
+    EXPECT_EQ(gameTypeOf(19), GameType::None);
+    EXPECT_EQ(weaponsOf(2), Weapons::Buckshot);
+    EXPECT_EQ(weaponsOf(3), Weapons::Normal);
+    EXPECT_EQ(weaponsOf(-1), Weapons::Normal);
     EXPECT_EQ(screenshotsOf(3), Screenshots::Port);
     EXPECT_EQ(screenshotsOf(2), Screenshots::Custom);
     EXPECT_EQ(displayOf(3), Display::Port);

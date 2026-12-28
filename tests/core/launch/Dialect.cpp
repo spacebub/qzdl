@@ -1678,7 +1678,8 @@ TEST(DialectVersions, AManagedPortWithoutAReleaseSpeaksTheLatest) {
 
 namespace {
 
-static_assert(static_cast<unsigned>(Feature::count) <= 128);
+static_assert(Dialect::Features(Feature::dataRootTakesSlot).has(Feature::dataRootTakesSlot));
+static_assert((~Dialect::Features()).has(Feature::dataRootTakesSlot));
 static_assert((Feature::replays | Feature::longtics).has(Feature::longtics));
 static_assert(!(Feature::replays | Feature::longtics).has(Feature::soloNet));
 static_assert(((Feature::replays | Feature::longtics) & ~Dialect::Features(Feature::replays)).has(Feature::longtics));
@@ -2274,12 +2275,13 @@ TEST(DialectVersions, Skulltag0_98aReadsNoDmflags3OrSaveDirAndSavesInItsHomeFold
     EXPECT_EQ(older.line, PortLine::skulltag);
 }
 
-TEST(DialectVersions, Skulltag0_97dTakesNoAutoloadShotdirStdoutOrCompatflags2) {
+TEST(DialectVersions, Skulltag0_97dLacksWhatLaterReleasesBrought) {
     const Dialect::Traits latest = Dialect::of(release("", "skulltag"));
     const Dialect::Traits d = Dialect::of(release("0.97d", "skulltag"));
     const Dialect::Features lacking = Feature::dmflags3 | Feature::savesWhereRun | Feature::saveDirSetting
                                       | Feature::noAutoload | Feature::shotdir | Feature::stdoutSwitch
-                                      | Feature::compatflags2;
+                                      | Feature::compatflags2 | Feature::domination | Feature::lives | Feature::upnp
+                                      | Feature::coopTimeLimit;
 
     EXPECT_EQ(d.features, latest.features & ~lacking);
     EXPECT_FALSE(d.has(Feature::keepsCompatflags));
