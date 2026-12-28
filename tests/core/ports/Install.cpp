@@ -160,16 +160,17 @@ TEST(InstallParseRelease, TheCatalogsOwnPatternPicksThisPlatformsBuild) {
 
     ASSERT_NE(uzdoom, nullptr);
 
-    const Install::Release found = Install::parseRelease(release("4.14.3",
-                                                                 asset("UZDoom-windows-4.14.3.zip") + ","
-                                                                         + asset("UZDoom-linux-4.14.3-x86_64.AppImage")
-                                                                         + "," + asset("UZDoom-macOS-4.14.3.dmg")),
-                                                         *uzdoom);
+    const Install::Release found = Install::parseRelease(
+            release("5.0.5",
+                    asset("Linux-UZDoom-Release-x86_64.AppImage") + "," + asset("MacOS-UZDoom-Release-ARM64.dmg") + ","
+                            + asset("Windows-UZDoom-Release-x86_64.pdb.zip") + ","
+                            + asset("Windows-UZDoom-Release-x86_64.zip")),
+            *uzdoom);
 
 #ifdef _WIN32
-    EXPECT_EQ(found.asset, "UZDoom-windows-4.14.3.zip");
+    EXPECT_EQ(found.asset, "Windows-UZDoom-Release-x86_64.zip");
 #else
-    EXPECT_EQ(found.asset, "UZDoom-linux-4.14.3-x86_64.AppImage");
+    EXPECT_EQ(found.asset, "Linux-UZDoom-Release-x86_64.AppImage");
 #endif
 }
 

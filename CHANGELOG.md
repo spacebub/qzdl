@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- Getting UZDoom on Windows no longer downloads its debug files in place of the port. If you updated to UZDoom 5.0.4
+  or 5.0.5 with ZDL4, press Fetch again on its card, since the older version is still in place
+
 ## 4.7.2 - 2026-12-07
 
 ### Changed

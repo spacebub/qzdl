@@ -207,6 +207,8 @@ TEST(CatalogMatches, ThePatternOfEachPortPicksItsRealAssetName) {
     EXPECT_TRUE(Catalog::matches("Helion-0.9.6.0-linux-x64_AOT.zip", Catalog::find("helion")->linuxBuild));
     EXPECT_TRUE(Catalog::matches("gzdoom-4-14-2-windows.zip", Catalog::find("gzdoom")->windowsBuild));
     EXPECT_FALSE(Catalog::matches("gzdoom-4-14-2-macos.zip", Catalog::find("gzdoom")->windowsBuild));
+    EXPECT_TRUE(Catalog::matches("Windows-UZDoom-Release-x86_64.zip", Catalog::find("uzdoom")->windowsBuild));
+    EXPECT_FALSE(Catalog::matches("Windows-UZDoom-Release-x86_64.pdb.zip", Catalog::find("uzdoom")->windowsBuild));
 }
 
 TEST(CatalogDirectories, PortsLiveUnderTheDataDirectory) {
