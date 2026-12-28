@@ -18,6 +18,7 @@
 
 #include <chrono>
 #include <cstddef>
+#include <cstdint>
 #include <filesystem>
 #include <functional>
 #include <stop_token>
@@ -26,6 +27,7 @@
 #include <vector>
 
 #include "core/config/Profile.h"
+#include "core/launch/Addons.h"
 
 namespace FileBrowser {
 
@@ -36,7 +38,8 @@ struct Entry {
     std::size_t hash = 0;
 
     // How many folders down from the folder listed.
-    std::size_t depth = 0;
+    std::uint32_t depth = 0;
+    Addons::Type type{Addons::Type::none};
     bool folder = false;
 
     [[nodiscard]] std::string_view name() const { return std::string_view(path).substr(path.rfind('/') + 1); }

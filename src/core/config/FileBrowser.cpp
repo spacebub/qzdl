@@ -110,10 +110,11 @@ bool keyed(const std::string &folder) {
     return fileKey(probe) == quickKey(probe);
 }
 
-Entry entryOf(std::string path, const std::size_t depth, const bool folder, const bool same) {
+Entry entryOf(std::string path, const std::uint32_t depth, const bool folder, const bool same) {
     const std::size_t hash = same ? quickHash(path) : std::hash<std::string_view>{}(fileKey(path));
+    const Addons::Type type = Addons::typeOf(path, folder);
 
-    return Entry{.path = std::move(path), .hash = hash, .depth = depth, .folder = folder};
+    return Entry{.path = std::move(path), .hash = hash, .depth = depth, .type = type, .folder = folder};
 }
 
 // Display order of two lowered paths below the folder: folders before files at each level, in natural order.
@@ -151,7 +152,7 @@ std::vector<Entry> tree(std::vector<Hit> &hits, const std::size_t sorted, const 
 
     for (const Hit &hit : hits) {
         const std::string_view path = hit.entry.path;
-        std::size_t depth = 0;
+        std::uint32_t depth = 0;
 
         for (std::size_t from = skip, end = path.find('/', from); end != std::string_view::npos;
              from = end + 1, end = path.find('/', from), ++depth) {

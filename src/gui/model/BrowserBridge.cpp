@@ -35,7 +35,7 @@ using namespace ttk;
 
 namespace {
 
-State::BrowserRow rowOf(FileBrowser::Entry &entry, const size_t depth) {
+State::BrowserRow rowOf(FileBrowser::Entry &entry, const std::uint32_t depth) {
     State::BrowserRow row{std::move(entry), false, false, 0, 0};
 
     row.depth = depth;
@@ -156,7 +156,7 @@ void BrowserBridge::arrive(const std::string &folder, std::vector<FileBrowser::E
     std::vector<State::BrowserRow> &rows = state.rows;
     std::vector<State::BrowserRow> made;
     size_t at = 0;
-    size_t depth = 0;
+    std::uint32_t depth = 0;
 
     --state.reads;
 

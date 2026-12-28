@@ -77,7 +77,7 @@ const State::BrowserRow &rowOf(const int index) {
 }
 
 bool supported(const State::BrowserRow &row) {
-    return Addons::takes(State::get().cfg.addons, Addons::typeOf(row.name(), row.folder));
+    return Addons::takes(State::get().cfg.addons, row.type);
 }
 
 // A pick the port does not load can still be taken back.
