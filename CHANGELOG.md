@@ -5,6 +5,7 @@
 ### Changed
 
 - Editing a profile, reading the game output and working in dialogs are lighter on the CPU
+- The globe button in the About dialog and the publisher link of the Windows installer open the new website, zdl4.com
 
 ## 4.8.0 - 2026-12-28
 

@@ -182,7 +182,7 @@ AboutDialog::AboutDialog() {
     row->fixedHeight = Theme::controlSmall;
 
     GlyphButton *site = row->append(std::make_unique<GlyphButton>(
-            Glyphs::Glyph::Globe, [] { Desktop::open("https://github.com/spacebub/qzdl"); }));
+            Glyphs::Glyph::Globe, [] { Desktop::open("https://zdl4.com"); }));
 
     site->outlined()->tooltip("Project page");
     site->fixedWidth = Theme::controlSmall;

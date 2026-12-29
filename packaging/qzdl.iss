@@ -9,7 +9,8 @@
 
 #define AppName "ZDL4"
 #define AppPublisher "spacebub"
-#define AppURL "https://github.com/spacebub/qzdl"
+#define AppURL "https://zdl4.com"
+#define RepoURL "https://github.com/spacebub/qzdl"
 
 [Setup]
 ; Never change AppId: an upgrade finds the previous install by it.
@@ -19,8 +20,8 @@ AppVersion={#AppVersion}
 AppVerName={#AppName} {#AppVersion}
 AppPublisher={#AppPublisher}
 AppPublisherURL={#AppURL}
-AppSupportURL={#AppURL}/issues
-AppUpdatesURL={#AppURL}/releases
+AppSupportURL={#RepoURL}/issues
+AppUpdatesURL={#RepoURL}/releases
 VersionInfoVersion={#AppVersion}
 
 ; lowest: {autopf} becomes {localappdata}\Programs, so nothing needs elevation
