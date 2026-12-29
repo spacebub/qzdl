@@ -106,6 +106,9 @@ public:
     // Repaints the window, so call it last in a case or paint again after.
     bool matchesFull();
 
+    // As matchesFull(), but lets each channel be one step off, which a clipped blend can round differently.
+    bool nearlyMatchesFull();
+
 private:
     ttk::Surface _surface;
 

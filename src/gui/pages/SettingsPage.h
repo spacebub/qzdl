@@ -37,6 +37,10 @@ public:
 
     void sync();
 
+protected:
+    // The page paints nothing of its own, and each child repaints where it moved.
+    void repaint_moved(const BLRect & /*was*/) const override {}
+
 private:
     // The DOSBox field's badge: none | missing | detected | custom.
     // Where the DOSBox the settings point at came from.

@@ -131,7 +131,7 @@ void CommandPanel::sync() const {
         _environment->set_text(environment);
 
         if (_environment->root() != nullptr) {
-            _environment->root()->relayout();
+            _environment->root()->reflow();
         }
     }
 

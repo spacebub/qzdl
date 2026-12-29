@@ -51,6 +51,11 @@ public:
 
     [[nodiscard]] static bool installed();
 
+protected:
+    // The page paints nothing of its own but the drop mark, shown only while files are dragged over it, and each
+    // child repaints where it moved.
+    void repaint_moved(const BLRect & /*was*/) const override {}
+
 private:
     [[nodiscard]] static ttk::ReorderGrid::Metrics metrics();
 

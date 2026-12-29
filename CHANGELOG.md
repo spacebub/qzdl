@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- Editing a profile, reading the game output and working in dialogs are lighter on the CPU
+
 ## 4.8.0 - 2026-12-28
 
 ### Added

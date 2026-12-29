@@ -28,6 +28,7 @@
 
 #include "Pages.h"
 #include "core/config/Import.h"
+#include "gui/components/LogDock.h"
 #include "gui/components/RunPanel.h"
 #include "gui/pages/ProfilePage.h"
 #include "gui/state/State.h"
@@ -279,4 +280,37 @@ TEST_F(ProfilePageTest, ATallPageScrolls) {
     EXPECT_GT(body->offset(), 0.0);
 }
 
+TEST_F(ProfilePageTest, EditsThatResizeWhatIsBesideThemRepaintLikeAFullFrame) {
+    load(paging::world(3));
+    show(State::Page::Profile);
+    rig().ready();
+
+    // The Command line tab, the first of the dock.
+    paging::click(rig().ui(), rig().logs().box().x + 40.0, rig().logs().box().y + 18.0);
+    rig().turn();
+    canvas().run(40);
+
+    ASSERT_GT(rig().logs().box().h, 2.0 * components::LogDock::STRIP) << "the command line did not open";
+
+    const auto edit = [this](const auto &change) {
+        change(Session::get().config().activeProfile());
+        rig().config().reload();
+
+        // The frame of the edit, then those of what it slides.
+        for (int frame = 0; frame < 25; ++frame) {
+            rig().turn();
+            canvas().frameAt(canvas().tick());
+
+            ASSERT_TRUE(canvas().nearlyMatchesFull()) << "frame " << frame;
+        }
+    };
+
+    edit([](Profile &profile) { profile.environment = {{.name = "ONE", .value = "1"}}; });
+    edit([](Profile &profile) { profile.environment.clear(); });
+    edit([](Profile &profile) { profile.engine = "PrBoom"; });
+    edit([](Profile &profile) { profile.replay.mode = ReplayMode::Record; });
+    edit([](Profile &profile) { profile.complevel = 9; });
+    edit([](Profile &profile) { profile.complevel = 21; });
+    edit([](Profile &profile) { profile.name = "A much longer name than it had before"; });
+}
 }

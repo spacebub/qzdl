@@ -445,7 +445,7 @@ void ReplayPanel::sync() {
         _complevel->set_text(level);
 
         if (_complevel->root() != nullptr) {
-            _complevel->root()->relayout();
+            _complevel->root()->reflow();
         }
     }
 

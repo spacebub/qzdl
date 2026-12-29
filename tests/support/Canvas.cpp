@@ -15,6 +15,8 @@
  * along with this program. If not, see <http://www.gnu.org/licenses/>.
  */
 
+#include <algorithm>
+#include <cstdlib>
 #include <cstring>
 
 #include "ttk/draw/Damage.h"
@@ -206,6 +208,22 @@ bool Canvas::matchesFull() {
     full();
 
     return partial == pixels();
+}
+
+bool Canvas::nearlyMatchesFull() {
+    const std::vector<std::uint32_t> partial = pixels();
+
+    full();
+
+    return std::ranges::equal(partial, pixels(), [](const std::uint32_t a, const std::uint32_t b) {
+        for (unsigned shift = 0; shift < 32; shift += 8) {
+            if (std::abs(static_cast<int>((a >> shift) & 0xffU) - static_cast<int>((b >> shift) & 0xffU)) > 1) {
+                return false;
+            }
+        }
+
+        return true;
+    });
 }
 
 std::size_t paintOnce(Canvas &canvas, Widget &widget) {

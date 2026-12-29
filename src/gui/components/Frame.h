@@ -33,6 +33,10 @@ public:
 
     void sync();
 
+protected:
+    // The frame paints nothing of its own, and each child repaints where it moved.
+    void repaint_moved(const BLRect & /*was*/) const override {}
+
 private:
     TitleBar *_bar;
     Widget *_pages;

@@ -16,7 +16,6 @@
  */
 
 #include <algorithm>
-#include <cmath>
 #include <string>
 #include <utility>
 
@@ -89,7 +88,7 @@ public:
         band->sync();
 
         if (listHeight() != files->box().h && root() != nullptr) {
-            root()->relayout();
+            root()->reflow();
         }
     }
 
@@ -101,7 +100,7 @@ public:
         const double folded = _box.h - GAP - Band::LINE;
         const double open = _box.h / 3.0;
 
-        return std::floor((folded + ((open - folded) * band->shown())) * Pixels::scale()) / Pixels::scale();
+        return Pixels::floor(folded + ((open - folded) * band->shown()));
     }
 
     AddonList *files;

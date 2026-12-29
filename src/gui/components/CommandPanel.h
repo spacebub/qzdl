@@ -38,6 +38,10 @@ public:
 
     void sync() const;
 
+protected:
+    // It paints nothing of its own, and each child repaints where it moved.
+    void repaint_moved(const BLRect & /*was*/) const override {}
+
 private:
     Reach *_reach;
 
