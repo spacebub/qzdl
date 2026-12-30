@@ -7,9 +7,11 @@
   </a>
 </p>
 
-<h3 align="center"><a href="https://zdl4.com">zdl4.com</a></h3>
-
 <p align="center">A launcher for Doom engine source ports.</p>
+
+<p align="center">
+  <a href="https://zdl4.com">Website</a> · <a href="https://github.com/spacebub/qzdl/releases/latest">Download</a> · <a href="CHANGELOG.md">Changelog</a>
+</p>
 
 <p align="center">
   <a href="https://github.com/spacebub/qzdl/actions/workflows/ci.yml"><img src="https://github.com/spacebub/qzdl/actions/workflows/ci.yml/badge.svg?branch=master" alt="Tests"></a>
