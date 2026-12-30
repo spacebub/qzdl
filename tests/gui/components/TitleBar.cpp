@@ -27,6 +27,7 @@
 
 #include "Mount.h"
 #include "gui/components/TitleBar.h"
+#include "gui/draw/Mark.h"
 #include "gui/state/State.h"
 #include "support/Rig.h"
 
@@ -153,7 +154,7 @@ TEST_F(TitleBarTest, ANarrowWindowKeepsTheTabsClearOfTheButtons) {
     EXPECT_NEAR(found.back().to, shade().box().x - 16.0, 1.5);
 }
 
-TEST_F(TitleBarTest, TheNarrowestWindowStartsTheTabsBesideTheMark) {
+TEST_F(TitleBarTest, TheNarrowestWindowStartsTheTabsBesideTheBrand) {
     canvas().resize(400, 300);
     rig().turn();
 
@@ -165,7 +166,7 @@ TEST_F(TitleBarTest, TheNarrowestWindowStartsTheTabsBesideTheMark) {
         }
     }
 
-    EXPECT_DOUBLE_EQ(first, 16.0 + 22.0 + 22.0);
+    EXPECT_NEAR(first, 16.0 + (16.0 * Mark::WORDMARK_ASPECT) + 22.0, 1.0);
 }
 
 TEST_F(TitleBarTest, TheButtonsSitAtTheFarEdgeInARow) {
@@ -176,17 +177,36 @@ TEST_F(TitleBarTest, TheButtonsSitAtTheFarEdgeInARow) {
     EXPECT_DOUBLE_EQ(close().box().y, (ttk::Theme::barHeight - ttk::Theme::controlSmall) / 2.0);
 }
 
-TEST_F(TitleBarTest, TheNameIsWrittenOnlyOnAWideWindow) {
-    const BLRectI name{48, 12, 60, 30};
+TEST_F(TitleBarTest, TheBrandIsDrawnAtEveryWidth) {
     const std::uint32_t ground = ttk::Theme::palette().background.value;
 
-    EXPECT_GT(parts::ink(canvas(), name, ground).pixels, 0U);
+    for (const int width : {1280, 720}) {
+        canvas().resize(width, 600);
+        rig().turn();
+        canvas().full();
 
-    canvas().resize(800, 600);
-    rig().turn();
+        const auto found = parts::ink(canvas(), BLRectI{0, 0, 80, 52}, ground);
+
+        EXPECT_EQ(found.left, 16) << width;
+        EXPECT_EQ(found.top, 19) << width;
+        EXPECT_NEAR(found.right, 75, 1) << width;
+        EXPECT_NEAR(found.bottom, 35, 1) << width;
+    }
+}
+
+TEST_F(TitleBarTest, TheBrandFollowsTheShade) {
+    const BLRectI four{61, 19, 14, 16};
+
+    ttk::Theme::set_mode(ttk::Theme::Mode::Dark);
     canvas().full();
 
-    EXPECT_EQ(parts::ink(canvas(), name, ground).pixels, 0U);
+    const int bright = parts::count_near(canvas(), four, BLRgba32(0xffdbe4f3), 40);
+
+    ttk::Theme::set_mode(ttk::Theme::Mode::Light);
+    canvas().full();
+
+    EXPECT_GT(bright, 0);
+    EXPECT_GT(parts::count_near(canvas(), four, BLRgba32(0xff566784), 40), 0);
 }
 
 TEST_F(TitleBarTest, ClickingATabGoesToItsPage) {
@@ -216,7 +236,7 @@ TEST_F(TitleBarTest, BetweenTheTabsAndTheButtonsIsTheWindowManagers) {
     EXPECT_TRUE(rig().visited.empty());
 }
 
-TEST_F(TitleBarTest, TheMarkIsTheWindowManagers) {
+TEST_F(TitleBarTest, TheBrandIsTheWindowManagers) {
     EXPECT_TRUE(bar().draggable(20.0, MIDDLE));
 }
 

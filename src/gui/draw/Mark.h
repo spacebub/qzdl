@@ -23,4 +23,10 @@ namespace Mark {
 // The application's own icon, compiled in. 128 or 256, decoded once.
 const BLImage &of(int side);
 
+// Width of the wordmark for each unit of height.
+inline constexpr double WORDMARK_ASPECT = 846.0 / 230.0;
+
+// The name as artwork, `tall` pixels high, in the tones for a dark or a light ground. Drawn anew each time.
+[[nodiscard]] BLImage wordmark(int tall, bool dark);
+
 }

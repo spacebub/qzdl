@@ -81,9 +81,9 @@ private:
     ttk::GlyphButton *_maximize = nullptr;
     ttk::GlyphButton *_close = nullptr;
 
-    BLImage _mark;
-
-    double _brandEnd = 0.0;
+    // In window pixels, for the shade it was drawn in.
+    BLImage _brand;
+    bool _brandDark = false;
 
     int _over = -1;
 };

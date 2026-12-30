@@ -78,6 +78,16 @@ TEST(Mark, TheMarkHasInk) {
     EXPECT_GT(opaque(Mark::of(256)), 256U * 256U / 4U);
 }
 
+TEST(Mark, TheWordmarkIsAsTallAsAsked) {
+    for (const int tall : {16, 24, 32}) {
+        const BLImage mark = Mark::wordmark(tall, true);
+
+        EXPECT_EQ(mark.height(), tall);
+        EXPECT_NEAR(mark.width(), tall * Mark::WORDMARK_ASPECT, 1.0);
+        EXPECT_GT(opaque(mark), static_cast<std::size_t>(mark.width() * mark.height() / 3));
+    }
+}
+
 TEST(Mark, TheMiddleOfTheMarkIsOpaque) {
     EXPECT_EQ(draw::channel(texel(Mark::of(128), 64, 64), 24), 255);
     EXPECT_EQ(draw::channel(texel(Mark::of(256), 128, 128), 24), 255);

@@ -16,8 +16,10 @@
  */
 
 #include <algorithm>
+#include <cmath>
 #include <utility>
 
+#include "ttk/draw/Pixels.h"
 #include "ttk/draw/Typeface.h"
 #include "ttk/toolkit/controls/GlyphButton.h"
 
@@ -28,6 +30,10 @@
 using namespace ttk;
 
 namespace {
+
+constexpr double BRAND_LEFT = 16.0;
+constexpr double BRAND_TALL = 16.0;
+constexpr double BRAND_WIDE = BRAND_TALL * Mark::WORDMARK_ASPECT;
 
 Glyphs::Glyph shadeGlyph(const Theme::Mode mode) {
     switch (mode) {
@@ -55,8 +61,7 @@ const char *shadeHint() {
 
 namespace components {
 
-TitleBar::TitleBar(Reach *reach)
-    : _reach(reach), _page(State::get().sys.page), _mode(Theme::mode()), _mark(Mark::of(128)) {
+TitleBar::TitleBar(Reach *reach) : _reach(reach), _page(State::get().sys.page), _mode(Theme::mode()) {
     _takesPointer = true;
 
     _tabs.emplace_back(State::Page::Library, "Library");
@@ -115,10 +120,6 @@ void TitleBar::sync() {
 
 void TitleBar::arrange(Typeface &type) {
     const BLFont &face = type.at(400, Theme::fontBody);
-    const bool compact = _box.w < 860.0;
-
-    // The brand.
-    _brandEnd = 16.0 + 22.0 + (compact ? 0.0 : 9.0 + type.width(face, "ZDL4"));
 
     // The controls, at the far edge.
     constexpr double side = Theme::controlSmall;
@@ -135,7 +136,7 @@ void TitleBar::arrange(Typeface &type) {
     x -= side + 8.0;
     _shade->place(BLRect{x, _box.y + ((Theme::barHeight - side) / 2.0), side, side}, type);
 
-    // The tabs, over the middle or beside the name when the window is narrow.
+    // The tabs, over the middle or beside the brand when the window is narrow.
     double total = 0.0;
 
     for (Tab &tab : _tabs) {
@@ -145,7 +146,8 @@ void TitleBar::arrange(Typeface &type) {
 
     total = std::max(0.0, total - 2.0);
 
-    double at = std::max(_box.x + _brandEnd + 22.0, std::min(_box.x + ((_box.w - total) / 2.0), x - total - 16.0));
+    double at = std::max(_box.x + BRAND_LEFT + BRAND_WIDE + 22.0,
+                         std::min(_box.x + ((_box.w - total) / 2.0), x - total - 16.0));
 
     for (Tab &tab : _tabs) {
         tab.box = BLRect{at, _box.y, tab.width + 30.0, Theme::barHeight};
@@ -175,16 +177,19 @@ void TitleBar::paint(const Painter &painter) {
     painter.fill(bar, palette.background);
     painter.fill(BLRect{bar.x, bar.y + bar.h - 1.0, bar.w, 1.0}, palette.border);
 
-    if (!_mark.is_empty()) {
-        painter.context().blit_image(BLRect{bar.x + 16.0, bar.y + ((bar.h - 22.0) / 2.0), 22.0, 22.0}, _mark);
-    }
+    if (const BLRect brand{bar.x + BRAND_LEFT, bar.y + ((bar.h - BRAND_TALL) / 2.0), BRAND_WIDE, BRAND_TALL};
+        painter.needed(brand)) {
+        const int tall = static_cast<int>(std::lround(BRAND_TALL * Pixels::scale()));
 
-    if (_box.w >= 860.0) {
-        painter.label(painter.font(Typeface::semibold, Theme::fontBody),
-                      BLRect{bar.x + 16.0 + 22.0 + 9.0, bar.y, 80.0, bar.h},
-                      Align::Start,
-                      "ZDL4",
-                      palette.text);
+        if (_brand.height() != tall || _brandDark != palette.dark) {
+            _brand = Mark::wordmark(tall, palette.dark);
+            _brandDark = palette.dark;
+        }
+
+        const Pixels::Window window(painter.context());
+        const BLRect at = window.box(brand);
+
+        painter.context().blit_image(BLPoint{at.x, at.y}, _brand);
     }
 
     for (size_t index = 0; index < _tabs.size(); ++index) {

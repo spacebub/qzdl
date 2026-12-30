@@ -5,6 +5,7 @@
 ### Changed
 
 - Editing a profile, reading the game output and working in dialogs are lighter on the CPU
+- The new ZDL4 logo replaces the icon and the name in the title bar
 - The globe button in the About dialog and the publisher link of the Windows installer open the new website, zdl4.com
 
 ## 4.8.0 - 2026-12-28
